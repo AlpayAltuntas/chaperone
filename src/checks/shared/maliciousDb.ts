@@ -1,7 +1,7 @@
 // GENERATED FILE — do not hand-edit. Run `npm run refresh:vulndb` to
 // regenerate (see scripts/refreshVulnDb.ts). Source: OSV.dev advisories
 // classified as malicious, for the packages in MALWARE_WATCHLIST and
-// TRACKED_PACKAGES. Generated: 2026-10-04T08:07:32.830Z
+// TRACKED_PACKAGES. Generated: 2026-12-02T01:50:19.327Z
 
 export interface MaliciousDbEntry {
   packageName: string;
@@ -350,6 +350,24 @@ export const MALICIOUS_DB: readonly MaliciousDbEntry[] = [
     id: 'MAL-2024-10301',
     summary: 'Malicious code in @lottiefiles/lottie-player (npm)',
     versions: ['2.0.5', '2.0.6', '2.0.7'],
+    ranges: [],
+  },
+  {
+    packageName: 'vant',
+    id: 'MAL-2026-20107',
+    summary: 'Malicious code in vant (npm)',
+    versions: [
+      '2.13.3',
+      '2.13.4',
+      '2.13.5',
+      '3.6.13',
+      '3.6.14',
+      '3.6.15',
+      '4.9.11',
+      '4.9.12',
+      '4.9.13',
+      '4.9.14',
+    ],
     ranges: [],
   },
   {
