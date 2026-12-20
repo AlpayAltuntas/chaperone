@@ -3,6 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { CheckCategorySchema, SeveritySchema } from '../model/types.js';
 import type { Check } from './types.js';
+import { VERSION } from '../version.js';
 
 // Plugin system (improvement_plan.md 3.13). Explicit trust boundary,
 // stated as plainly as the plan itself asks for: a plugin is arbitrary
@@ -34,7 +35,11 @@ const CheckShapeSchema = z.object({
   heuristic: z.string().min(1),
   remediation: z.string().min(1),
   severityNote: z.string().optional(),
+  apiVersion: z.number().int().positive().optional(),
 });
+
+/** The plugin API version this Chaperone implements (docs/STABILITY.md). */
+export const PLUGIN_API_VERSION = 1;
 
 function isValidCheck(value: unknown): value is Check {
   if (typeof value !== 'object' || value === null) {
@@ -91,6 +96,12 @@ export function loadPlugin(pluginPath: string): LoadedPlugin {
     if (!isValidCheck(candidate)) {
       throw new Error(
         `plugin '${pluginPath}' does not export a valid Check (or Check[]) — expected an object (or array of objects) with id/title/severity/category/owasp/detects/heuristic/remediation and a run(model) function`,
+      );
+    }
+    const apiVersion = candidate.apiVersion ?? PLUGIN_API_VERSION;
+    if (apiVersion !== PLUGIN_API_VERSION) {
+      throw new Error(
+        `plugin '${pluginPath}' check '${candidate.id}' targets plugin API version ${String(apiVersion)}, but this Chaperone (${VERSION}) supports version ${String(PLUGIN_API_VERSION)}`,
       );
     }
     checks.push(candidate);

@@ -32,5 +32,12 @@ export interface Check {
    * applicable there instead of running it (PROPOSED_FIXES.md 2.8).
    */
   appliesToProfiles?: readonly DiscoveryProfile[];
+  /**
+   * The plugin API version this check was written against (see
+   * docs/STABILITY.md). Optional; omitted means 1. A plugin declaring a
+   * version this Chaperone doesn't support is refused at load time
+   * instead of failing in some less obvious way during the scan.
+   */
+  apiVersion?: number;
   run(model: AgentModel): Finding[];
 }
