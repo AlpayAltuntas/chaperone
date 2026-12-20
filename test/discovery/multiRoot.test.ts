@@ -50,4 +50,12 @@ describe('expandAllPattern', () => {
     const result = expandAllPattern('~');
     expect(path.isAbsolute(result[0] ?? '')).toBe(true);
   });
+
+  it('accepts a trailing \\* on Windows only', () => {
+    mkdirSync(path.join(dir, 'alpha'));
+
+    expect(expandAllPattern(`${dir}\\*`, 'win32')).toEqual([path.join(dir, 'alpha')]);
+    // Elsewhere a backslash is part of a filename: a single literal path.
+    expect(expandAllPattern(`${dir}\\*`, 'linux')).toEqual([path.resolve(`${dir}\\*`)]);
+  });
 });

@@ -241,8 +241,12 @@ describe('displayPath', () => {
     );
   });
 
-  it('keeps the target itself and a sibling sharing its prefix as they are', () => {
-    expect(displayPath('/t', '/t')).toBe('/t');
+  it('shows the target itself as ./', () => {
+    expect(displayPath('/t', '/t')).toBe(`.${path.sep}`);
+  });
+
+  it('keeps a sibling sharing its prefix, and a ..-named child stays relative', () => {
     expect(displayPath('/target-other/x', '/target')).toBe('/target-other/x');
+    expect(displayPath('/t/..cache/x', '/t')).toBe(path.join('..cache', 'x'));
   });
 });

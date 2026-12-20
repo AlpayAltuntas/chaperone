@@ -182,7 +182,12 @@ function groupByCheck(findings: readonly Finding[]): Finding[][] {
 export function displayPath(filePath: string, target: string): string {
   if (path.isAbsolute(filePath) && path.isAbsolute(target)) {
     const relative = path.relative(target, filePath);
-    if (relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+    if (relative === '') {
+      // The install root itself (e.g. "no kill-switch file here").
+      return `.${path.sep}`;
+    }
+    const outside = relative === '..' || relative.startsWith(`..${path.sep}`);
+    if (!outside && !path.isAbsolute(relative)) {
       return relative;
     }
   }

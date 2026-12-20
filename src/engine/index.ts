@@ -83,7 +83,7 @@ export function runChecks(
         message: `This check failed to run and was skipped: ${message}`,
         location: { filePath: null, line: null, detail: null },
         remediation:
-          'This is a bug in Chaperone itself; please report it with the scan target (sanitized) that triggered it.',
+          'This is a bug in the check: in Chaperone for a built-in check, in the plugin for a plugin check. Please report it to them with the scan target (sanitized) that triggered it.',
       });
     }
   }

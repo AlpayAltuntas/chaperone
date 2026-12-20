@@ -16,6 +16,7 @@ export type {
   AgentModel,
   CapabilityEvidence,
   CheckCategory,
+  ConfigDialect,
   ConfigModel,
   Finding,
   FindingLocation,
