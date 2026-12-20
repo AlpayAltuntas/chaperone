@@ -23,7 +23,8 @@
   },
   "files": [
     "dist",
-    "schema"
+    "schema",
+    "DISCLOSURE"
   ],
   "publishConfig": {
     "access": "public"
@@ -63,6 +64,9 @@
     "mutation": "stryker run"
   },
   "license": "MIT",
+  "contentPolicy": {
+    "class": "dual-use"
+  },
   "dependencies": {
     "@sveltejs/acorn-typescript": "1.0.13",
     "acorn": "8.19.2",

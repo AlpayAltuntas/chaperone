@@ -2781,3 +2781,29 @@ null (reading 'edgesOut')`) without it.
   with both versions: findings are identical except on the two OpenClaw
   configs, exactly where the new OpenClaw checks and format scoping
   apply. A JSON report saved by 0.6.0 loads as a `--baseline`.
+
+## npm dual-use declaration (after 0.7.0)
+
+- **What happened:** npm's publish-time malware scanning (introduced
+  July 2026) rejected 0.7.0 on 2026-12-20 and suspended the GitHub
+  Actions trusted-publisher connection as a precaution. 0.6.0 and the
+  `latest` tag were unaffected.
+- **Why Chaperone looks suspicious to a scanner:** it ships detection
+  data by design: OSV's known-malicious package names and versions,
+  patterns for `curl | sh`, base64 payloads and PowerShell
+  download-and-execute, dynamic-evaluation and shell-execution patterns,
+  and provider secret formats.
+- **Declared dual-use rather than hiding anything.** npm's Dual-Use
+  Content Policy covers security tools whose content can resemble
+  malicious software. The package now has `contentPolicy.class:
+"dual-use"` and a root `DISCLOSURE` file, shipped in the tarball.
+  Rewording or splitting detection strings to get past the scanner was
+  rejected: it would be evasion, and it would make the tool worse.
+- **Consequences to keep in mind:** the declaration is permanent (a
+  later version can't drop the field or the file without npm's review),
+  and a dual-use package can't be published directly from CI through
+  trusted publishing; CI may only stage a version, which a maintainer
+  then publishes from an interactive, 2FA-authenticated session.
+  `release.yml` still publishes directly and must move to staging before
+  the next release, once npm has reviewed the appeal and restored the
+  trusted-publisher connection.

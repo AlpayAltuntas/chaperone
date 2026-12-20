@@ -12,6 +12,16 @@ pipeline, even though it isn't a breaking API change in the usual sense.
 
 ## [Unreleased]
 
+### Maintenance
+
+- The package declares itself **dual-use** under npm's Dual-Use Content
+  Policy (`"contentPolicy": { "class": "dual-use" }` in `package.json`,
+  and a [`DISCLOSURE`](DISCLOSURE) file in the package). As a security
+  scanner it ships detection data (known-malicious package names,
+  dangerous-command and secret patterns) that npm's publish-time scanning
+  can mistake for malware, which is why 0.7.0 was held back from the
+  registry.
+
 ## [0.7.0] - 2026-12-20
 
 Everything planned for 1.0.0 in [`ROADMAP.md`](ROADMAP.md), released as
