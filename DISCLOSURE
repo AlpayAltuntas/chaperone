@@ -1,0 +1,55 @@
+DISCLOSURE: dual-use content in @alpay_altuntas/chaperone
+
+What this package is
+--------------------
+Chaperone is a defensive, command-line security scanner for self-hosted
+personal AI agents (OpenClaw, Clawdbot/Moltbot-style assistants, MCP
+server configs, Claude Code settings). It reads an agent's local install
+and reports security weaknesses with OWASP LLM Top 10 mappings and
+remediation advice. Source: https://github.com/AlpayAltuntas/chaperone
+(MIT licensed).
+
+Why it can resemble malicious software
+--------------------------------------
+To recognize dangerous setups, the package contains detection data that
+automated scanning may mistake for malicious code:
+
+- A bundled, offline snapshot of OSV advisories, including the names and
+  versions of packages published as known malware, so that installed
+  skills depending on them can be flagged.
+- Patterns for dangerous install behavior, such as a download piped into
+  a shell (curl ... | sh), base64-decoded payloads, sudo in install
+  scripts, and PowerShell download-and-execute.
+- Patterns for dynamic code evaluation (eval, new Function, vm, computed
+  require or import) and for shell execution, used to analyze skills'
+  source code statically.
+- Patterns for secret formats (API keys and tokens from common
+  providers), used to detect plaintext credentials. Any match is masked
+  before it is stored or printed; real values are never output.
+
+These are strings and regular expressions that Chaperone matches against
+the files it scans. None of them is ever executed, downloaded or sent
+anywhere.
+
+What the package does and does not do
+-------------------------------------
+- `chaperone scan` is read-only: it never writes, moves or deletes a file
+  in the scanned install.
+- No Chaperone command opens a network connection or starts another
+  process. A test in the repository fails the build if a scan opens a
+  connection.
+- It has no exploitation, attack or message-sending capability.
+- `chaperone fix` is a separate, opt-in command that proposes local,
+  reversible configuration changes (for example chmod 600 a config file)
+  and writes them only when the user passes both --dry-run and --write.
+- `--plugin` loads third-party check modules only when the user names
+  them explicitly, with a warning each time.
+
+Intended use
+------------
+Auditing your own AI agent installation, or one you are responsible
+for, and fixing what it finds. It is distributed for defensive use only.
+
+Contact
+-------
+Security issues: see SECURITY.md in the repository.
