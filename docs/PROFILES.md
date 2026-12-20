@@ -70,11 +70,14 @@ MCP clients:
 ```bash
 chaperone scan --profile mcp .                # .mcp.json, mcp.json, claude_desktop_config.json, .vscode/mcp.json, .cursor/mcp.json
 chaperone scan --profile mcp ~/.claude.json   # or any MCP config file directly
-chaperone scan --profile mcp                  # current directory, then the user-level Claude Desktop/Cursor/Claude Code configs
+chaperone scan --profile mcp                  # current directory, else the first user-level config with servers
 ```
 
-Both the `mcpServers` key and VS Code's `servers` key are read, along
-with the per-project servers in Claude Code's `~/.claude.json`. Each
+Without a path, the current directory's config is used; if it has none,
+the first user-level config (Claude Desktop, then Cursor, then Claude
+Code's `~/.claude.json`) that defines at least one server. Both the
+`mcpServers` key and VS Code's `servers` key are read, along with the
+per-project servers in `~/.claude.json`. Each
 server's capabilities come from how it's launched:
 
 - A shell run with `-c` (`bash -c "…"`, `cmd /c`, `pwsh -Command`) is
