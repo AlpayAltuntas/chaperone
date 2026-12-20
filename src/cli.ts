@@ -19,7 +19,7 @@ import {
 } from './config/chaperoneConfig.js';
 import { errorMessage } from './discovery/errors.js';
 import { DISCOVERY_PROFILES, discoverAgent, type DiscoveryProfile } from './discovery/index.js';
-import { detectProfile } from './discovery/profileDetection.js';
+import { defaultTarget, detectProfile } from './discovery/profileDetection.js';
 import { writeStarterConfig } from './config/initConfig.js';
 import { advisoryDataInfo, loadVulnDbFile, resetVulnDb } from './checks/shared/advisoryDb.js';
 import { expandAllPattern } from './discovery/multiRoot.js';
@@ -334,7 +334,7 @@ const SCAN_COMMAND: CommandSpec = {
       name: 'path',
       required: false,
       description:
-        'agent root/config directory to scan (probes known default locations if omitted)',
+        'agent root/config directory to scan (default: the current directory if it holds an agent install, otherwise the known default locations; MCP and Claude Code configs in the current directory are found either way)',
     },
   ],
   options: [
@@ -648,7 +648,7 @@ function scanAction(targetPath: string | undefined, options: ScanCommandOptions)
     }
     targetSpecs = roots.map((root) => ({ targetPath: root }));
   } else {
-    targetSpecs = [{ targetPath }];
+    targetSpecs = [{ targetPath: targetPath ?? defaultTarget() }];
   }
 
   const results = targetSpecs.map((spec) =>
@@ -716,7 +716,7 @@ function fixAction(
 ): void {
   // With --all, a single positional argument is the path.
   const checkId = options.all === true ? undefined : checkIdArg;
-  const targetPath = options.all === true ? (pathArg ?? checkIdArg) : pathArg;
+  const targetPath = (options.all === true ? (pathArg ?? checkIdArg) : pathArg) ?? defaultTarget();
   const available = FIXERS.map((f) => f.checkId).join(', ');
   if (checkId === undefined && options.all !== true) {
     throw new CliError(`Pass a check ID or --all. Fixers available for: ${available}.`);

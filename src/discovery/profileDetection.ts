@@ -68,6 +68,22 @@ export function matchingProfiles(targetPath: string | undefined): DiscoveryProfi
   return matches;
 }
 
+/**
+ * The target for a command run with no path (ROADMAP.md, 0.9.0): the
+ * current directory when it holds an agent install (a `config.*` or
+ * `skills/`), so `chaperone scan` inside one means `chaperone scan .`
+ * instead of probing `~/.clawd` and the other default locations.
+ *
+ * Otherwise undefined, and discovery keeps its no-path behavior. That
+ * matters for MCP and Claude Code: with no path they already read the
+ * current directory *and* the user-level configs
+ * (`~/.claude/settings.json`, Claude Desktop's), which an explicit path
+ * would leave out.
+ */
+export function defaultTarget(cwd: string = process.cwd()): string | undefined {
+  return matchingProfiles(cwd).includes('default') ? cwd : undefined;
+}
+
 /** Picks the profile for a scan with no --profile: the one that matches, `default` when none does, or an error when several do. */
 export function detectProfile(targetPath: string | undefined): ProfileDetection {
   const matches = matchingProfiles(targetPath);
