@@ -2,8 +2,8 @@
 
 Written 2026-12-19, from 0.6.0. The aim of 1.0.0: a stable, small,
 pleasant-to-use scanner whose own supply chain is as clean as the ones
-it audits. `improvement_plan.md` and `PROPOSED_FIXES.md` are finished
-history; this is the current plan. Decisions get their reasoning in
+it audits. The earlier plans (`improvement_plan.md`, `PROPOSED_FIXES.md`)
+are finished history in `docs/history/`; this is the current plan. Decisions get their reasoning in
 `DECISIONS.md` as usual.
 
 ## Starting point (0.6.0)
