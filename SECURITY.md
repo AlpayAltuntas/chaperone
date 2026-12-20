@@ -10,13 +10,11 @@ here — please report both the same way:
    in a scanned installation, or making an outbound network call; a real
    secret value leaking into console/JSON/SARIF/markdown/gha/html output
    instead of being masked; `chaperone fix` writing a change without
-   `--write --dry-run` having been passed; `chaperone check-update`
-   making a network call anywhere outside that one explicit, opt-in
-   command; or any other way the tool could act on, or expose, more than
-   it should. (`chaperone fix --write --dry-run` and `chaperone
-check-update` are the two narrow, documented exceptions to
-   read-only/no-network — see the README section above — not bugs in
-   themselves.)
+   `--write --dry-run` having been passed; any Chaperone command making
+   a network call or starting another process; or any other way the tool
+   could act on, or expose, more than it should. (`chaperone fix` with
+   `--dry-run --write` is the one narrow, documented exception to
+   read-only — see the README section above — not a bug in itself.)
 2. **A false negative that matters** — a check silently failing to catch
    something it's designed to catch (as opposed to a merely annoying
    false positive). For a scanner, a missed finding is arguably a

@@ -64,8 +64,8 @@ jobs:
           retention-days: 14
 
   # The test suite on more platforms and Node versions (PROPOSED_FIXES.md
-  # 7.2): permission checks, path handling (expandHome, pathToFileURL), and
-  # --docker are platform-sensitive. build-lint-test above already covers
+  # 7.2): permission checks and path handling (expandHome, pathToFileURL)
+  # are platform-sensitive. build-lint-test above already covers
   # Node 22 on Linux.
   test-matrix:
     strategy:
