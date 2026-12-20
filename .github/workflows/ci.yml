@@ -23,6 +23,9 @@ jobs:
       - run: npm run typecheck:tests
       # Chaperone auditing its own dependencies (improvement_plan.md 4.6).
       - run: npm audit --audit-level=high
+      # What users install: any advisory at all, even low, blocks
+      # (ROADMAP.md, 0.6.1). Dev tooling keeps the high threshold above.
+      - run: npm audit --omit=dev --audit-level=low
       - run: npm run build
       # CHECKS.md is generated from the ALL_CHECKS registry
       # (improvement_plan.md 4.2) — fails if someone hand-edits CHECKS.md
