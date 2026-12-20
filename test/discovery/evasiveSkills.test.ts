@@ -1,9 +1,10 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ALL_CHECKS } from '../../src/checks/index.js';
 import { discoverAgent } from '../../src/discovery/index.js';
+import { scanSkills } from '../../src/discovery/skillsScanner.js';
 import { runChecks } from '../../src/engine/index.js';
 import type { AgentModel, Finding } from '../../src/model/types.js';
 
@@ -154,5 +155,22 @@ describe('shebang and extensionless files', () => {
     expect(model.skills[0]?.capabilities.shellExec).toBe(true);
     expect(model.skills[0]?.capabilities.dynamicEval).toBe(false);
     expect(model.inspected.some((e) => e.path.endsWith('LICENSE'))).toBe(false);
+  });
+});
+
+describe('a skill file that does not parse', () => {
+  it('is listed as skipped, so the skill is not reported as clean', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'chaperone-unparseable-'));
+    try {
+      mkdirSync(path.join(dir, 'broken'));
+      writeFileSync(path.join(dir, 'broken', 'index.js'), 'function ( {{{');
+      const result = scanSkills(dir);
+      expect(result.skipped).toContainEqual({
+        path: path.join(dir, 'broken', 'index.js'),
+        reason: 'could not parse as JavaScript/TypeScript; capabilities not analyzed',
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
