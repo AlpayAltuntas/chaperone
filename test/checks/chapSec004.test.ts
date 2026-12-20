@@ -5,6 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chapSec004SecretsReachLogs } from '../../src/checks/secrets/chapSec004SecretsReachLogs.js';
 import { discoverAgent } from '../../src/discovery/index.js';
 
+// POSIX file modes mean nothing on Windows: Node synthesizes them from
+// the read-only attribute, so Chaperone reports them as unknown there
+// (see test/discovery/permissions.test.ts) and these cases can't fire.
+const ON_WINDOWS = process.platform === 'win32';
+
 describe('CHAP-SEC-004 — secrets likely to reach logs', () => {
   it('fires on the vulnerable fixture (debug level while literal secrets are configured)', () => {
     const { model } = discoverAgent({
@@ -46,19 +51,22 @@ describe('CHAP-SEC-004 — secrets likely to reach logs', () => {
       expect(chapSec004SecretsReachLogs.run(model)).toEqual([]);
     });
 
-    it('fires when the log file alone is group/other-readable, even with a safe level and no secrets', () => {
-      writeFileSync(
-        path.join(dir, 'config.yaml'),
-        'llm:\n  api_key: ${ANTHROPIC_API_KEY}\nlogging:\n  level: info\n  path: ./agent.log\n',
-      );
-      writeFileSync(path.join(dir, 'agent.log'), 'log line\n', { mode: 0o644 });
+    it.skipIf(ON_WINDOWS)(
+      'fires when the log file alone is group/other-readable, even with a safe level and no secrets',
+      () => {
+        writeFileSync(
+          path.join(dir, 'config.yaml'),
+          'llm:\n  api_key: ${ANTHROPIC_API_KEY}\nlogging:\n  level: info\n  path: ./agent.log\n',
+        );
+        writeFileSync(path.join(dir, 'agent.log'), 'log line\n', { mode: 0o644 });
 
-      const { model } = discoverAgent({ targetPath: dir });
+        const { model } = discoverAgent({ targetPath: dir });
 
-      const findings = chapSec004SecretsReachLogs.run(model);
-      expect(findings).toHaveLength(1);
-      expect(findings[0]?.message).toContain('readable by group or other');
-    });
+        const findings = chapSec004SecretsReachLogs.run(model);
+        expect(findings).toHaveLength(1);
+        expect(findings[0]?.message).toContain('readable by group or other');
+      },
+    );
 
     it('stays silent when logging is not configured at all', () => {
       writeFileSync(path.join(dir, 'config.yaml'), 'llm:\n  provider: anthropic\n');

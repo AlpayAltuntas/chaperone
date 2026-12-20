@@ -83,7 +83,7 @@ describe('full check catalog — vulnerable-agent (chmod 644: readable)', () => 
     const { findings, internalErrors } = runChecks(model, ALL_CHECKS);
 
     expect(internalErrors).toEqual([]);
-    expect(countByCheckId(findings)).toEqual({
+    const expected: Record<string, number> = {
       'CHAP-SEC-001': 2,
       'CHAP-SEC-002': 1,
       'CHAP-SEC-003': 1,
@@ -113,8 +113,15 @@ describe('full check catalog — vulnerable-agent (chmod 644: readable)', () => 
       'CHAP-OBS-002': 1,
       'CHAP-OBS-003': 1,
       'CHAP-OBS-004': 1,
-    });
-    expect(findings).toHaveLength(39);
+    };
+    // Windows has no POSIX modes to read, so the config's mode 644 isn't
+    // seen there. SEC-004, SEC-006 and OBS-004 still fire on their other
+    // grounds (debug logging, git tracking).
+    if (process.platform === 'win32') {
+      delete expected['CHAP-SEC-003'];
+    }
+    expect(countByCheckId(findings)).toEqual(expected);
+    expect(findings).toHaveLength(process.platform === 'win32' ? 38 : 39);
     // 5*25 (critical) + 20*15 (high) + 13*7 (medium) + 1*3 (low) + 0*0
     // (info) = 519 -> floored at 0. CHAP-SUP-003 (Phase 18) now matches
     // plugin-loader's lodash@^4.17.15 against the offline vulnerability
