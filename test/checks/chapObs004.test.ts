@@ -5,6 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chapObs004MemoryStoreExposed } from '../../src/checks/observability/chapObs004MemoryStoreExposed.js';
 import { discoverAgent } from '../../src/discovery/index.js';
 
+// POSIX file modes mean nothing on Windows: Node synthesizes them from
+// the read-only attribute, so Chaperone reports them as unknown there
+// (see test/discovery/permissions.test.ts) and these cases can't fire.
+const ON_WINDOWS = process.platform === 'win32';
+
 describe('CHAP-OBS-004 — persistent memory/state store exposed', () => {
   let dir: string;
 
@@ -16,7 +21,7 @@ describe('CHAP-OBS-004 — persistent memory/state store exposed', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('fires when the memory dir is group/other-readable', () => {
+  it.skipIf(ON_WINDOWS)('fires when the memory dir is group/other-readable', () => {
     writeFileSync(path.join(dir, 'config.yaml'), 'memory_dir: ./memory\n');
     mkdirSync(path.join(dir, 'memory'), { mode: 0o755 });
 

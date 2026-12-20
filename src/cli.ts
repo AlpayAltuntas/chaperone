@@ -32,6 +32,7 @@ import {
   CheckCategorySchema,
   type AgentModel,
   type CheckCategory,
+  type FilePermissionFact,
   type Finding,
   type Severity,
 } from './model/types.js';
@@ -135,6 +136,25 @@ function applyDisplayFilters(findings: readonly Finding[], options: ScanCommandO
     result = result.filter((finding) => severityMeetsThreshold(finding.severity, threshold));
   }
   return result;
+}
+
+/**
+ * A skipped entry when file modes couldn't be read (Windows, where Node
+ * synthesizes them): the permission checks then find nothing, and the
+ * report must say they couldn't look rather than imply all is well.
+ */
+export function unknownPermissionsNote(
+  permissions: readonly FilePermissionFact[],
+): Array<{ path: string; reason: string }> {
+  return permissions.some((fact) => fact.exists && fact.groupOrOtherReadable === null)
+    ? [
+        {
+          path: '(file permissions)',
+          reason:
+            'file modes are unknown on this platform (Windows has no POSIX modes), so CHAP-SEC-003, CHAP-SEC-004, CHAP-SEC-006, CHAP-SEC-008 and CHAP-OBS-004 could not check who can read or write these files',
+        },
+      ]
+    : [];
 }
 
 function dialectLabel(dialect: string): string {
@@ -280,7 +300,11 @@ function scanOneTarget(
       ? [
           {
             path: `(config: ${model.config.dialect ?? 'chaperone'})`,
-            reason: `checks that read Chaperone's own config convention, not this format: ${suite.checksNotApplicableToConfig.join(', ')}`,
+            reason: `${
+              (model.config.dialect ?? 'chaperone') === 'openclaw'
+                ? "checks that read Chaperone's own config keys, which openclaw.json doesn't use"
+                : "checks for OpenClaw's openclaw.json, not this config format"
+            }: ${suite.checksNotApplicableToConfig.join(', ')}`,
           },
         ]
       : []),
@@ -292,6 +316,7 @@ function scanOneTarget(
           },
         ]
       : []),
+    ...(suite !== null ? unknownPermissionsNote(model.permissions) : []),
   ];
 
   // severityOverrides/ignore are a real reclassification the user has

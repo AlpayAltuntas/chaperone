@@ -96,15 +96,12 @@ jobs:
             node: 24
           - os: macos-latest
             node: 22
+          # Blocking since 0.9.9. Tests that need POSIX file modes skip
+          # on Windows, where Chaperone reports modes as unknown and says
+          # so in the report.
           - os: windows-latest
             node: 22
-            # Non-blocking for now: many tests assert POSIX permission
-            # findings (CHAP-SEC-003/006/008, CHAP-OBS-004), which by design
-            # report as unknown on Windows. Porting those tests to assert
-            # the Windows behavior is tracked in PROPOSED_FIXES.md 7.2.
-            experimental: true
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

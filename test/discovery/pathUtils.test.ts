@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { expandHome } from '../../src/discovery/pathUtils.js';
 
@@ -10,7 +11,9 @@ describe('expandHome', () => {
   });
 
   it('expands a ~/ prefix to the home directory', () => {
-    expect(expandHome('~/logs/agent.log', '/fake/home')).toBe('/fake/home/logs/agent.log');
+    expect(expandHome('~/logs/agent.log', '/fake/home')).toBe(
+      path.join('/fake/home', 'logs', 'agent.log'),
+    );
   });
 
   it('leaves an absolute path untouched', () => {
