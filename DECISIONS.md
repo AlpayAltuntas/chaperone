@@ -2655,3 +2655,51 @@ redis-store` quiet while catching `auth: xoxb-1234-…`. A
   `typed-rest-client`. Forcing versions with `overrides` would test a
   combination Stryker doesn't, for a non-blocking job that isn't shipped.
   Revisit when Stryker updates.
+
+## 0.7.0 work — Fewer dependencies (ROADMAP.md)
+
+Runtime dependencies went from six (`commander`, `ignore`, `picocolors`,
+`typescript`, `yaml`, `zod`) to five (`acorn`,
+`@sveltejs/acorn-typescript`, `ignore`, `yaml`, `zod`); the install went
+from about 35 MB to 11.5 MB.
+
+- **`commander` → `node:util` `parseArgs`, behind a small declarative
+  layer (`src/cliArgs.ts`).** It covers exactly what the CLI used:
+  per-command options, env-var fallbacks run through the same parser as
+  the flag, defaults, repeatable and conflicting options, generated help.
+  Usage errors throw `CliError`; `run()` prints `error: ...` and sets exit
+  code 1 rather than calling `process.exit()`, so every usage error is now
+  tested in-process (`test/cli.errors.test.ts`) instead of by hand.
+- **`picocolors` → five ANSI codes (`src/reporters/ansi.ts`).** Not
+  `util.styleText`: its stream-aware color detection only exists from
+  Node 22.13, above our 22.12 floor, and we need picocolors' exact
+  detection rules (NO_COLOR, FORCE_COLOR, TTY, CI, `--no-color`), which
+  are now unit-tested.
+- **`typescript` → `acorn` + `@sveltejs/acorn-typescript`.** Both MIT,
+  dependency-free, about 0.8 MB together. The detection logic was ported
+  rule by rule to ESTree; the acceptance bar was the existing AST suites
+  passing unmodified, which they do. Differences, all deliberate:
+  - acorn rejects a file with a syntax error where TypeScript recovered
+    a partial tree. Each file is tried as a module, then a script, then
+    (for `.js`) with JSX; a file that parses under none is listed as
+    skipped (`could not parse as JavaScript/TypeScript`), so it can't
+    pass as clean. Such a file can't run under Node either.
+  - TypeScript's BinaryExpression is split in ESTree into Binary,
+    Logical, Assignment and Sequence expressions; taint propagation
+    covers all four, matching the old reach.
+  - A rest element in an object pattern (`const { ...rest } = cp`) no
+    longer becomes a bogus `cp.rest` binding.
+  - Scans got about 3x faster (0.65 s → 0.21 s on the vulnerable
+    fixture): loading the TypeScript compiler dominated start-up.
+    `typescript` stays as a dev dependency for the build.
+- **No source maps in the package**, and a CI size budget: 1 MB
+  unpacked, 15 MB installed (`zod` is 8 MB of the 11.5). Replacing zod
+  was considered and rejected for now: it validates findings, config and
+  baselines, and generates the published JSON Schema (0.8.0).
+- **`legacy-peer-deps=true` stays.** Re-checked 2026-12-20: resolving
+  from scratch on npm 10.9.2 still crashes (`Cannot read properties of
+null (reading 'edgesOut')`) without it.
+- **`check-update` and `--docker` removed**, not deprecated first: no
+  0.7/0.8 is published between 0.6.1 and 1.0, so a deprecation warning
+  would reach no one. Instead both fail with directions to the
+  replacement (`npm outdated -g`, `docker cp` then scan).

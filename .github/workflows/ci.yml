@@ -55,6 +55,24 @@ jobs:
           node node_modules/.bin/chaperone checks | grep -q "CHAP-SEC-001"
           node node_modules/.bin/chaperone scan "$GITHUB_WORKSPACE/test/fixtures/clean-agent" --no-color
 
+      # Size budget (ROADMAP.md, 0.7.0): what `npm install -g` downloads
+      # and keeps. 0.6.0 was 1.2 MB unpacked and about 35 MB installed;
+      # 0.9.9 is about 0.75 MB and 11.5 MB (zod is 8 MB of that).
+      - name: Package size budget
+        run: |
+          set -e
+          UNPACKED_KB=$(npm pack --dry-run --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(Math.ceil(JSON.parse(s)[0].unpackedSize/1024)))")
+          echo "Unpacked package: ${UNPACKED_KB} kB (budget 1024 kB)"
+          test "$UNPACKED_KB" -le 1024 || { echo "::error::package is ${UNPACKED_KB} kB unpacked, over the 1024 kB budget"; exit 1; }
+          PACK_DIR="$(mktemp -d)"
+          npm pack --pack-destination "$PACK_DIR" > /dev/null
+          cd "$PACK_DIR"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund ./*.tgz > /dev/null
+          INSTALLED_KB=$(du -sk node_modules | cut -f1)
+          echo "Installed with dependencies: ${INSTALLED_KB} kB (budget 15360 kB)"
+          test "$INSTALLED_KB" -le 15360 || { echo "::error::install is ${INSTALLED_KB} kB, over the 15 MB budget"; exit 1; }
+
       - run: npm run test:coverage
       - uses: actions/upload-artifact@v7
         if: always()
