@@ -2,12 +2,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { run } from '../src/cli.js';
 
-// improvement_plan.md 3.1 (Phase 17, --profile). As with the other
-// cli.*.test.ts files: only paths that don't call commander's
-// command.error()/process.exit() are exercised in-process. An invalid
-// --profile value goes through that same hard-error path and was
-// verified manually instead: `chaperone scan --profile bogus` exits 1
-// with "must be one of: default, mcp".
+// improvement_plan.md 3.1 (Phase 17, --profile).
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('cli scan — --profile (in-process, non-throwing paths only)', () => {
   let logSpy: MockInstance<typeof console.log>;
   let originalEnv: string | undefined;

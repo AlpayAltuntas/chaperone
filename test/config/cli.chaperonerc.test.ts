@@ -5,14 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { run } from '../../src/cli.js';
 import { DEFAULT_CONFIG_FILENAME } from '../../src/config/chaperoneConfig.js';
 
-// improvement_plan.md 3.4 (.chaperonerc.json). As with cli.exitcode.test.ts
-// and cli.options.test.ts: only paths that don't call commander's
-// command.error()/process.exit() are exercised in-process. An unknown
-// check ID inside disabledChecks goes through the same hard-error path as
-// an unknown --skip ID and was verified manually instead (see
-// DECISIONS.md, Phase 14): `chaperone scan --config <file>` with
-// `{"disabledChecks":["CHAP-FAKE-999"]}` exits 1 with "Unknown check ID:
-// CHAP-FAKE-999. Run `chaperone checks` to see available check IDs."
+// improvement_plan.md 3.4 (.chaperonerc.json).
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('cli scan — .chaperonerc.json (in-process, non-throwing paths only)', () => {
   let logSpy: MockInstance<typeof console.log>;
   let errorSpy: MockInstance<typeof console.error>;

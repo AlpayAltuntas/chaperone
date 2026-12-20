@@ -4,12 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { run } from '../src/cli.js';
 
-// Only the non-throwing paths are exercised in-process here. An invalid
-// --format/--fail-on value goes through commander's default error handler,
-// which calls process.exit() directly — running that in-process would kill
-// the vitest worker mid-suite. That path was verified manually instead (see
-// DECISIONS.md, Phase 4): `node dist/cli.js scan ... --format xml` exits 1
-// with a clear "must be one of: ..." message.
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('cli scan — exit codes and output (in-process, non-throwing paths only)', () => {
   let logSpy: MockInstance<typeof console.log>;
   let originalExitCode: typeof process.exitCode;

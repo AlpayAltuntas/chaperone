@@ -5,11 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { run } from '../src/cli.js';
 import { ScanReportSchema, type ScanReport } from '../src/reporters/schema.js';
 
-// improvement_plan.md 3.2 (Phase 20, --all). As with the other
-// cli.*.test.ts files: only paths that don't call commander's
-// command.error()/process.exit() are exercised in-process. --all
-// matching zero directories goes through that same hard-error path and
-// was verified manually instead (see DECISIONS.md, Phase 20).
+// improvement_plan.md 3.2 (Phase 20, --all).
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('cli scan — --all (multi-root batch scanning, in-process, non-throwing paths only)', () => {
   let logSpy: MockInstance<typeof console.log>;
   let dir: string;
