@@ -86,9 +86,19 @@ export const SecretFieldSchema = z.object({
 });
 export type SecretField = z.infer<typeof SecretFieldSchema>;
 
+// Which schema the config follows (ROADMAP.md, 0.9.0): Chaperone's own
+// documented convention (`trust.*`, `logging.*`, ...) or OpenClaw's real
+// `openclaw.json`. Checks that read convention-only keys declare
+// `appliesToConfig: ['chaperone']` and are reported as not applicable to
+// an OpenClaw config instead of firing on keys it never has.
+export const ConfigDialectSchema = z.enum(['chaperone', 'openclaw']);
+export type ConfigDialect = z.infer<typeof ConfigDialectSchema>;
+
 export const ConfigModelSchema = z.object({
   path: z.string().nullable(),
   format: z.enum(['yaml', 'json']).nullable(),
+  // Omitted means 'chaperone' (models built before this field existed).
+  dialect: ConfigDialectSchema.optional(),
   data: JsonValueSchema.nullable(),
   secretFields: z.array(SecretFieldSchema),
   // keyPath (as maskConfig writes it) -> 1-indexed source line, for YAML

@@ -11,6 +11,7 @@ export const chapObs002UnredactedLogs: Check = {
   severity: 'medium',
   category: 'observability',
   appliesToProfiles: ['default'],
+  appliesToConfig: ['chaperone'],
   owasp: OWASP,
   detects: "Log config that doesn't confirm secrets/message bodies are redacted.",
   heuristic: 'Logging is configured and `logging.redact_secrets` is not `true`.',

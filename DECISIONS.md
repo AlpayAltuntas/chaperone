@@ -2703,3 +2703,45 @@ null (reading 'edgesOut')`) without it.
   0.7/0.8 is published between 0.6.1 and 1.0, so a deprecation warning
   would reach no one. Instead both fail with directions to the
   replacement (`npm outdated -g`, `docker cp` then scan).
+
+## 0.9.0 work — OpenClaw policies and config-format scoping (ROADMAP.md)
+
+- **Source**: docs.openclaw.ai, read 2026-12-20 (shared channel
+  policies, exec, elevated, sandboxing, security audit checks). Key names
+  and values in `src/checks/shared/openclaw.ts` are quoted from there.
+- **Config format is now part of the model** (`config.dialect`:
+  `chaperone` or `openclaw`). Seven checks read keys that only exist in
+  Chaperone's own convention (`trust.*`, `logging.*`, `kill_switch`):
+  `INJ-001/003/004/005` and `OBS-001/002/003`. On an `openclaw.json` they
+  produced false positives (OBS-001 "no audit log", OBS-003 "no kill
+  switch" on the OpenClaw fixture). They now declare
+  `appliesToConfig: ['chaperone']` and are listed as not applicable, the
+  same transparency profile scoping already had. `appliesToConfig` is an
+  optional `Check` field, so plugins can use it too.
+- **Three OpenClaw checks, not a reinterpretation of the old ones.** The
+  OpenClaw keys mean different things from the convention's (`dmPolicy`
+  is about who may message, `trust.tool_allowlist` about what tools may
+  run), so mapping one onto the other would blur both:
+  - `CHAP-INJ-006` channel open to anyone: High for `dmPolicy: "open"`,
+    Medium for an open group policy. OpenClaw's audit rates an open DM
+    policy critical; we keep High on its own and let the combination
+    below carry Critical, so one exposure isn't scored twice.
+  - `CHAP-AGY-009` host commands without approval: High when set
+    (`mode: "full"`, legacy `security: "full"` without `ask: "always"`),
+    Medium when left unset on a non-sandboxed host. The docs state that
+    unset means full with no prompts there; flagging the default is the
+    point, but at a lower severity than choosing it. Critical when a
+    channel is also open to anyone (OpenClaw's own
+    `security.exposure.open_channels_with_exec`).
+  - `CHAP-AGY-010` elevated mode for any sender: Critical, matching
+    OpenClaw's `tools.elevated.allowFrom.<provider>.wildcard`.
+- **Known gaps**: per-agent exec overrides (`agents.entries.<id>.tools.exec`)
+  and the exec approval allowlist, which OpenClaw keeps in its SQLite state
+  database rather than `openclaw.json`, aren't read. OpenClaw's logging and
+  skills locations aren't modeled, so the logging checks simply don't run
+  on it rather than guess.
+- **The hardened `clean-agent` sample** scores 81 (B) on a fresh checkout
+  only because git doesn't store `chmod 600` and the referenced env vars
+  aren't set on a developer machine; set up like a real install it scores
+  100 (A), which `test/scan/fullCatalog.test.ts` asserts. The README's
+  "try it" example now shows that setup instead of changing the fixture.

@@ -12,6 +12,7 @@ export const chapObs001NoAuditLog: Check = {
   severity: 'medium',
   category: 'observability',
   appliesToProfiles: ['default'],
+  appliesToConfig: ['chaperone'],
   owasp: OWASP,
   detects: "Tool invocations/actions that aren't logged.",
   heuristic:

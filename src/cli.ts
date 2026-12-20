@@ -137,6 +137,10 @@ function applyDisplayFilters(findings: readonly Finding[], options: ScanCommandO
   return result;
 }
 
+function dialectLabel(dialect: string): string {
+  return dialect === 'openclaw' ? 'OpenClaw (openclaw.json)' : "Chaperone's convention";
+}
+
 /** Renders the `checks` subcommand's catalog listing (id, title, severity). */
 export function formatChecksList(checks: readonly Check[]): string {
   const lines = [`Chaperone check catalog (${String(checks.length)} checks)`, ''];
@@ -162,6 +166,9 @@ export function formatCheckExplanation(check: Check): string {
     `OWASP:    ${check.owasp}`,
     ...(check.appliesToProfiles !== undefined
       ? [`Profiles: ${check.appliesToProfiles.join(', ')} only`]
+      : []),
+    ...(check.appliesToConfig !== undefined
+      ? [`Configs:  ${check.appliesToConfig.map(dialectLabel).join(', ')} only`]
       : []),
     '',
     'Detects:',
@@ -193,7 +200,9 @@ function runCheckSuite(
     throw new CliError(
       result.checksNotApplicable.length > 0
         ? `--only/--skip left no checks that apply to --profile ${profile}. Run \`chaperone checks\` to see available check IDs.`
-        : '--only/--skip left no checks to run. Run `chaperone checks` to see available check IDs.',
+        : result.checksNotApplicableToConfig.length > 0
+          ? `--only/--skip left no checks that apply to this config format (${model.config.dialect ?? 'chaperone'}). Run \`chaperone checks\` to see available check IDs.`
+          : '--only/--skip left no checks to run. Run `chaperone checks` to see available check IDs.',
     );
   }
 
@@ -264,6 +273,14 @@ function scanOneTarget(
           {
             path: `(profile: ${profile})`,
             reason: `checks not applicable to this profile: ${suite.checksNotApplicable.join(', ')}`,
+          },
+        ]
+      : []),
+    ...(suite !== null && suite.checksNotApplicableToConfig.length > 0
+      ? [
+          {
+            path: `(config: ${model.config.dialect ?? 'chaperone'})`,
+            reason: `checks that read Chaperone's own config convention, not this format: ${suite.checksNotApplicableToConfig.join(', ')}`,
           },
         ]
       : []),

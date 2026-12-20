@@ -1,0 +1,20 @@
+// DUMMY fixture: an OpenClaw config (JSON5) exposing the agent through its
+// channel and tool policies, per docs.openclaw.ai (checked 2026-12-20).
+// No credentials: the gateway uses an env-var token.
+{
+  gateway: {
+    port: 18789,
+    bind: "loopback",
+    auth: { mode: "token", token: "${OPENCLAW_GATEWAY_TOKEN}" },
+  },
+  channels: {
+    defaults: { groupPolicy: "open" },
+    telegram: { enabled: true, dmPolicy: "open", allowFrom: ["*"] },
+    discord: { enabled: true, dmPolicy: "pairing" },
+    signal: { enabled: false, dmPolicy: "open" },
+  },
+  tools: {
+    exec: { mode: "full" },
+    elevated: { enabled: true, allowFrom: { discord: ["*"] } },
+  },
+}

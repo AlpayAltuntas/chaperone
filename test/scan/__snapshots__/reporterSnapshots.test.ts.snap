@@ -650,6 +650,62 @@ exports[`reporter output — golden-file snapshots (improvement_plan.md 5.1) > c
               }
             },
             {
+              "id": "CHAP-AGY-009",
+              "name": "Host commands run without approval",
+              "shortDescription": {
+                "text": "Host commands run without approval"
+              },
+              "fullDescription": {
+                "text": "OpenClaw's exec tool running host commands with no allowlist and no approval prompt."
+              },
+              "help": {
+                "text": "OpenClaw's exec tool running host commands with no allowlist and no approval prompt.\\n\\nHow it's detected: In \`openclaw.json\`: \`tools.exec.mode: \\"full\\"\`, or \`tools.exec.security: \\"full\\"\` with \`ask\` other than \\"always\\" (High); or no mode/security set while exec runs on the gateway or a node (no \`tools.exec.host: \\"sandbox\\"\` and no \`agents.defaults.sandbox.mode\`), where the default is full with no prompts (Medium). Critical when CHAP-INJ-006 also finds a channel open to anyone. \`tools.deny: [\\"exec\\"]\` clears it. Per-agent overrides (\`agents.entries.<id>.tools.exec\`) and the approval allowlist in OpenClaw's state database aren't read.\\n\\nRemediation: Set tools.exec.mode to \\"ask\\" (allowlisted commands run, anything else needs a person) or \\"allowlist\\", enable a sandbox (agents.defaults.sandbox.mode), or deny the tool with tools.deny: [\\"exec\\"].",
+                "markdown": "OpenClaw's exec tool running host commands with no allowlist and no approval prompt.\\n\\n**How it's detected:** In \`openclaw.json\`: \`tools.exec.mode: \\"full\\"\`, or \`tools.exec.security: \\"full\\"\` with \`ask\` other than \\"always\\" (High); or no mode/security set while exec runs on the gateway or a node (no \`tools.exec.host: \\"sandbox\\"\` and no \`agents.defaults.sandbox.mode\`), where the default is full with no prompts (Medium). Critical when CHAP-INJ-006 also finds a channel open to anyone. \`tools.deny: [\\"exec\\"]\` clears it. Per-agent overrides (\`agents.entries.<id>.tools.exec\`) and the approval allowlist in OpenClaw's state database aren't read.\\n\\n**Remediation:** Set tools.exec.mode to \\"ask\\" (allowlisted commands run, anything else needs a person) or \\"allowlist\\", enable a sandbox (agents.defaults.sandbox.mode), or deny the tool with tools.deny: [\\"exec\\"]."
+              },
+              "helpUri": "https://github.com/AlpayAltuntas/chaperone/blob/main/CHECKS.md#chap-agy-009--host-commands-run-without-approval",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "category": "agency",
+                "owasp": "LLM08: Excessive Agency",
+                "severity": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "agency"
+                ]
+              }
+            },
+            {
+              "id": "CHAP-AGY-010",
+              "name": "Elevated mode open to any sender",
+              "shortDescription": {
+                "text": "Elevated mode open to any sender"
+              },
+              "fullDescription": {
+                "text": "OpenClaw elevated mode (host execution from a sandboxed agent) available to any sender."
+              },
+              "help": {
+                "text": "OpenClaw elevated mode (host execution from a sandboxed agent) available to any sender.\\n\\nHow it's detected: In \`openclaw.json\`, \`tools.elevated.enabled: true\` and \`\\"*\\"\` in \`tools.elevated.allowFrom.<provider>\` or in an agent's \`agents.entries.<id>.tools.elevated.allowFrom.<provider>\` (unless that agent sets \`enabled: false\`).\\n\\nRemediation: Replace \\"*\\" in tools.elevated.allowFrom with the specific sender IDs that may use elevated mode, or set tools.elevated.enabled to false.",
+                "markdown": "OpenClaw elevated mode (host execution from a sandboxed agent) available to any sender.\\n\\n**How it's detected:** In \`openclaw.json\`, \`tools.elevated.enabled: true\` and \`\\"*\\"\` in \`tools.elevated.allowFrom.<provider>\` or in an agent's \`agents.entries.<id>.tools.elevated.allowFrom.<provider>\` (unless that agent sets \`enabled: false\`).\\n\\n**Remediation:** Replace \\"*\\" in tools.elevated.allowFrom with the specific sender IDs that may use elevated mode, or set tools.elevated.enabled to false."
+              },
+              "helpUri": "https://github.com/AlpayAltuntas/chaperone/blob/main/CHECKS.md#chap-agy-010--elevated-mode-open-to-any-sender",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "category": "agency",
+                "owasp": "LLM08: Excessive Agency",
+                "severity": "critical",
+                "security-severity": "9.5",
+                "tags": [
+                  "security",
+                  "agency"
+                ]
+              }
+            },
+            {
               "id": "CHAP-SUP-001",
               "name": "Skill from an unverified source",
               "shortDescription": {
@@ -1035,6 +1091,34 @@ exports[`reporter output — golden-file snapshots (improvement_plan.md 5.1) > c
                 "owasp": "LLM01: Prompt Injection",
                 "severity": "medium",
                 "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "injection"
+                ]
+              }
+            },
+            {
+              "id": "CHAP-INJ-006",
+              "name": "Channel accepts messages from anyone",
+              "shortDescription": {
+                "text": "Channel accepts messages from anyone"
+              },
+              "fullDescription": {
+                "text": "An OpenClaw channel whose DMs or groups accept messages from any sender, so anyone can put text in front of the agent."
+              },
+              "help": {
+                "text": "An OpenClaw channel whose DMs or groups accept messages from any sender, so anyone can put text in front of the agent.\\n\\nHow it's detected: In \`openclaw.json\`, an enabled \`channels.<provider>\` (or one of its \`accounts\`) with \`dmPolicy: \\"open\\"\` (High), or an effective \`groupPolicy: \\"open\\"\`, including one inherited from \`channels.defaults.groupPolicy\` (Medium). Values per docs.openclaw.ai, checked 2026-12-20.\\n\\nRemediation: Use dmPolicy \\"pairing\\" (the default) or \\"allowlist\\" with an explicit allowFrom, and groupPolicy \\"allowlist\\"; reserve \\"open\\" for channels whose every possible sender you trust.",
+                "markdown": "An OpenClaw channel whose DMs or groups accept messages from any sender, so anyone can put text in front of the agent.\\n\\n**How it's detected:** In \`openclaw.json\`, an enabled \`channels.<provider>\` (or one of its \`accounts\`) with \`dmPolicy: \\"open\\"\` (High), or an effective \`groupPolicy: \\"open\\"\`, including one inherited from \`channels.defaults.groupPolicy\` (Medium). Values per docs.openclaw.ai, checked 2026-12-20.\\n\\n**Remediation:** Use dmPolicy \\"pairing\\" (the default) or \\"allowlist\\" with an explicit allowFrom, and groupPolicy \\"allowlist\\"; reserve \\"open\\" for channels whose every possible sender you trust."
+              },
+              "helpUri": "https://github.com/AlpayAltuntas/chaperone/blob/main/CHECKS.md#chap-inj-006--channel-accepts-messages-from-anyone",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "category": "injection",
+                "owasp": "LLM01: Prompt Injection",
+                "severity": "high",
+                "security-severity": "8.0",
                 "tags": [
                   "security",
                   "injection"
@@ -3032,6 +3116,62 @@ exports[`reporter output — golden-file snapshots (improvement_plan.md 5.1) > v
               }
             },
             {
+              "id": "CHAP-AGY-009",
+              "name": "Host commands run without approval",
+              "shortDescription": {
+                "text": "Host commands run without approval"
+              },
+              "fullDescription": {
+                "text": "OpenClaw's exec tool running host commands with no allowlist and no approval prompt."
+              },
+              "help": {
+                "text": "OpenClaw's exec tool running host commands with no allowlist and no approval prompt.\\n\\nHow it's detected: In \`openclaw.json\`: \`tools.exec.mode: \\"full\\"\`, or \`tools.exec.security: \\"full\\"\` with \`ask\` other than \\"always\\" (High); or no mode/security set while exec runs on the gateway or a node (no \`tools.exec.host: \\"sandbox\\"\` and no \`agents.defaults.sandbox.mode\`), where the default is full with no prompts (Medium). Critical when CHAP-INJ-006 also finds a channel open to anyone. \`tools.deny: [\\"exec\\"]\` clears it. Per-agent overrides (\`agents.entries.<id>.tools.exec\`) and the approval allowlist in OpenClaw's state database aren't read.\\n\\nRemediation: Set tools.exec.mode to \\"ask\\" (allowlisted commands run, anything else needs a person) or \\"allowlist\\", enable a sandbox (agents.defaults.sandbox.mode), or deny the tool with tools.deny: [\\"exec\\"].",
+                "markdown": "OpenClaw's exec tool running host commands with no allowlist and no approval prompt.\\n\\n**How it's detected:** In \`openclaw.json\`: \`tools.exec.mode: \\"full\\"\`, or \`tools.exec.security: \\"full\\"\` with \`ask\` other than \\"always\\" (High); or no mode/security set while exec runs on the gateway or a node (no \`tools.exec.host: \\"sandbox\\"\` and no \`agents.defaults.sandbox.mode\`), where the default is full with no prompts (Medium). Critical when CHAP-INJ-006 also finds a channel open to anyone. \`tools.deny: [\\"exec\\"]\` clears it. Per-agent overrides (\`agents.entries.<id>.tools.exec\`) and the approval allowlist in OpenClaw's state database aren't read.\\n\\n**Remediation:** Set tools.exec.mode to \\"ask\\" (allowlisted commands run, anything else needs a person) or \\"allowlist\\", enable a sandbox (agents.defaults.sandbox.mode), or deny the tool with tools.deny: [\\"exec\\"]."
+              },
+              "helpUri": "https://github.com/AlpayAltuntas/chaperone/blob/main/CHECKS.md#chap-agy-009--host-commands-run-without-approval",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "category": "agency",
+                "owasp": "LLM08: Excessive Agency",
+                "severity": "high",
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "agency"
+                ]
+              }
+            },
+            {
+              "id": "CHAP-AGY-010",
+              "name": "Elevated mode open to any sender",
+              "shortDescription": {
+                "text": "Elevated mode open to any sender"
+              },
+              "fullDescription": {
+                "text": "OpenClaw elevated mode (host execution from a sandboxed agent) available to any sender."
+              },
+              "help": {
+                "text": "OpenClaw elevated mode (host execution from a sandboxed agent) available to any sender.\\n\\nHow it's detected: In \`openclaw.json\`, \`tools.elevated.enabled: true\` and \`\\"*\\"\` in \`tools.elevated.allowFrom.<provider>\` or in an agent's \`agents.entries.<id>.tools.elevated.allowFrom.<provider>\` (unless that agent sets \`enabled: false\`).\\n\\nRemediation: Replace \\"*\\" in tools.elevated.allowFrom with the specific sender IDs that may use elevated mode, or set tools.elevated.enabled to false.",
+                "markdown": "OpenClaw elevated mode (host execution from a sandboxed agent) available to any sender.\\n\\n**How it's detected:** In \`openclaw.json\`, \`tools.elevated.enabled: true\` and \`\\"*\\"\` in \`tools.elevated.allowFrom.<provider>\` or in an agent's \`agents.entries.<id>.tools.elevated.allowFrom.<provider>\` (unless that agent sets \`enabled: false\`).\\n\\n**Remediation:** Replace \\"*\\" in tools.elevated.allowFrom with the specific sender IDs that may use elevated mode, or set tools.elevated.enabled to false."
+              },
+              "helpUri": "https://github.com/AlpayAltuntas/chaperone/blob/main/CHECKS.md#chap-agy-010--elevated-mode-open-to-any-sender",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "category": "agency",
+                "owasp": "LLM08: Excessive Agency",
+                "severity": "critical",
+                "security-severity": "9.5",
+                "tags": [
+                  "security",
+                  "agency"
+                ]
+              }
+            },
+            {
               "id": "CHAP-SUP-001",
               "name": "Skill from an unverified source",
               "shortDescription": {
@@ -3417,6 +3557,34 @@ exports[`reporter output — golden-file snapshots (improvement_plan.md 5.1) > v
                 "owasp": "LLM01: Prompt Injection",
                 "severity": "medium",
                 "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "injection"
+                ]
+              }
+            },
+            {
+              "id": "CHAP-INJ-006",
+              "name": "Channel accepts messages from anyone",
+              "shortDescription": {
+                "text": "Channel accepts messages from anyone"
+              },
+              "fullDescription": {
+                "text": "An OpenClaw channel whose DMs or groups accept messages from any sender, so anyone can put text in front of the agent."
+              },
+              "help": {
+                "text": "An OpenClaw channel whose DMs or groups accept messages from any sender, so anyone can put text in front of the agent.\\n\\nHow it's detected: In \`openclaw.json\`, an enabled \`channels.<provider>\` (or one of its \`accounts\`) with \`dmPolicy: \\"open\\"\` (High), or an effective \`groupPolicy: \\"open\\"\`, including one inherited from \`channels.defaults.groupPolicy\` (Medium). Values per docs.openclaw.ai, checked 2026-12-20.\\n\\nRemediation: Use dmPolicy \\"pairing\\" (the default) or \\"allowlist\\" with an explicit allowFrom, and groupPolicy \\"allowlist\\"; reserve \\"open\\" for channels whose every possible sender you trust.",
+                "markdown": "An OpenClaw channel whose DMs or groups accept messages from any sender, so anyone can put text in front of the agent.\\n\\n**How it's detected:** In \`openclaw.json\`, an enabled \`channels.<provider>\` (or one of its \`accounts\`) with \`dmPolicy: \\"open\\"\` (High), or an effective \`groupPolicy: \\"open\\"\`, including one inherited from \`channels.defaults.groupPolicy\` (Medium). Values per docs.openclaw.ai, checked 2026-12-20.\\n\\n**Remediation:** Use dmPolicy \\"pairing\\" (the default) or \\"allowlist\\" with an explicit allowFrom, and groupPolicy \\"allowlist\\"; reserve \\"open\\" for channels whose every possible sender you trust."
+              },
+              "helpUri": "https://github.com/AlpayAltuntas/chaperone/blob/main/CHECKS.md#chap-inj-006--channel-accepts-messages-from-anyone",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "category": "injection",
+                "owasp": "LLM01: Prompt Injection",
+                "severity": "high",
+                "security-severity": "8.0",
                 "tags": [
                   "security",
                   "injection"
