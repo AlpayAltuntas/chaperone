@@ -53,7 +53,8 @@ response time" as a best effort, not an SLA:
 
 ## Supported versions
 
-Only the latest published version on npm
-([`@alpay_altuntas/chaperone`](https://www.npmjs.com/package/@alpay_altuntas/chaperone))
-is supported. There's no backport policy yet — the project is too young
-for one.
+Security fixes ship in a new release of the latest version on npm
+([`@alpay_altuntas/chaperone`](https://www.npmjs.com/package/@alpay_altuntas/chaperone)).
+Within 1.x that release is a patch or minor, so upgrading never needs a
+breaking change ([docs/STABILITY.md](docs/STABILITY.md)). Older versions,
+including 0.x, don't get backports.

@@ -2745,3 +2745,39 @@ null (reading 'edgesOut')`) without it.
   aren't set on a developer machine; set up like a real install it scores
   100 (A), which `test/scan/fullCatalog.test.ts` asserts. The README's
   "try it" example now shows that setup instead of changing the fixture.
+
+## 0.9.9 — Windows, docs and the release candidate (ROADMAP.md)
+
+- **Windows is blocking, with honest skips.** Node's file modes on
+  Windows are synthesized from the read-only attribute, so POSIX-mode
+  tests can't hold there; they skip on `win32` (and only those), and the
+  catalog tests expect `CHAP-SEC-003` to be absent. The golden snapshot
+  suite is POSIX-only because the same report legitimately differs on
+  Windows (separators, JSON escaping, 8.3 temp paths). Two real Windows
+  bugs surfaced and were fixed rather than skipped: `--all C:\agents\*`
+  wasn't recognized as a wildcard, and checked-out files had CRLF line
+  endings (`.gitattributes`).
+- **Saying what couldn't be checked.** On Windows the permission checks
+  used to find nothing without saying so, which broke the "clear
+  provenance" rule. The report now lists them under "Skipped".
+- **Tests stopped depending on checkout modes.** The `.chaperonerc.json`
+  and baseline tests relied on `clean-agent` reporting `CHAP-SEC-003`
+  because git checks files out as 644, which also varies with umask.
+  They use a small generated install (`test/support/installs.ts`) whose
+  findings don't depend on platform, modes or environment.
+- **The README is an introduction, not the manual.** Reference material
+  moved to `docs/USAGE.md`, `docs/PROFILES.md` and `docs/PLUGINS.md`;
+  contributor notes to `CONTRIBUTING.md`. The planning documents moved
+  to `docs/history/` with an index. Code comments keep citing them by
+  name and section ("PROPOSED_FIXES.md 2.2"): the names are unique in
+  the repository, and rewriting several hundred citations would add
+  noise without making any of them clearer.
+- **The user-level MCP config is the first with servers.** Testing on a
+  real machine showed an empty Claude Desktop config hiding Claude
+  Code's `~/.claude.json`. The first candidate that defines a server
+  wins; when none does, the first that exists is reported as defining
+  none, as before.
+- **Checked against 0.6.0 directly.** Every fixture install was scanned
+  with both versions: findings are identical except on the two OpenClaw
+  configs, exactly where the new OpenClaw checks and format scoping
+  apply. A JSON report saved by 0.6.0 loads as a `--baseline`.

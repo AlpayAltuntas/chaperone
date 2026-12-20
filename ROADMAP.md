@@ -65,49 +65,64 @@ the obfuscation `CHAP-SUP-005` exists to flag.
 
 ### 0.7.0 — Fewer dependencies
 
-- [ ] Replace `commander` with Node's built-in `util.parseArgs`, keeping
+- [x] Replace `commander` with Node's built-in `util.parseArgs`, keeping
       every flag, env var, and help text.
-- [ ] Replace `picocolors` with Node's built-in `util.styleText`.
-- [ ] Parser spike: replace the `typescript` runtime dependency (24 MB)
+- [x] Replace `picocolors` with built-in styling. Done with plain ANSI
+      codes rather than `util.styleText`, to keep picocolors' exact color
+      detection (DECISIONS.md, "0.7.0 work").
+- [x] Parser spike: replace the `typescript` runtime dependency (24 MB)
       with a small, permissively licensed, dependency-free parser that
       handles `.ts` skills. Accept only if the AST test suite passes
-      unchanged; otherwise keep TypeScript and record why.
-- [ ] Stop publishing source maps; add a package-size budget to CI.
-- [ ] Remove `legacy-peer-deps=true` from `.npmrc` if nothing needs it.
-- [ ] Deprecation warnings for `check-update` and `--docker`.
+      unchanged; otherwise keep TypeScript and record why. Accepted:
+      `acorn` with `@sveltejs/acorn-typescript` (MIT, no dependencies of
+      their own), and findings on every sample install match 0.6.0.
+- [x] Stop publishing source maps; add a package-size budget to CI.
+- [x] Remove `legacy-peer-deps=true` from `.npmrc` if nothing needs it.
+      Kept: a fresh resolve still crashes npm 10.9 without it (DECISIONS.md).
+- [x] Deprecation warnings for `check-update` and `--docker`. Superseded:
+      no 0.7/0.8 release was published, so both were removed outright in
+      0.9.9, and using them prints the replacement.
 
 Target runtime dependencies: `yaml`, `ignore`, `zod` (+ the parser, if
-the spike succeeds).
+the spike succeeds). Reached: those three plus `acorn` and its
+TypeScript plugin.
 
 ### 0.8.0 — Stability contract
 
-- [ ] Write down what semver covers: CLI flags and env vars, exit codes,
+- [x] Write down what semver covers: CLI flags and env vars, exit codes,
       the JSON report (published, versioned JSON Schema), SARIF shape,
       check IDs (never reused), the `.chaperonerc.json` schema, and the
       plugin `Check` interface (with an `apiVersion`).
-- [ ] CLI-only package: stop exporting internals through `main`; export
+- [x] CLI-only package: stop exporting internals through `main`; export
       only the types plugin authors need.
-- [ ] Remove `check-update` and `--docker`.
+- [x] Remove `check-update` and `--docker`.
 
-### 0.9.0 — Polish and coverage (→ 1.0.0-rc.1)
+### 0.9.0 — Polish and coverage (shipped as 0.9.9, the 1.0.0 candidate)
 
-- [ ] Shorter reports: group repeated findings of one check, show paths
+- [x] Shorter reports: group repeated findings of one check, show paths
       relative to the target.
-- [ ] `chaperone scan` with no path detects the current directory first
+- [x] `chaperone scan` with no path detects the current directory first
       (`.mcp.json`, `.claude/`) before the Clawdbot-style defaults.
-- [ ] The hardened `clean-agent` fixture scores A (today 81/B, because
-      git doesn't keep file modes).
-- [ ] OpenClaw: model channel policies and `tools.exec`, or label
+- [x] The hardened `clean-agent` fixture scores A (today 81/B, because
+      git doesn't keep file modes). Set up as a real install (owner-only
+      modes, its env vars set) it scores 100/A, as the README's "try it"
+      shows; the fixture itself stays as committed.
+- [x] OpenClaw: model channel policies and `tools.exec`, or label
       clearly which default-profile keys are Chaperone's own convention.
-- [ ] Windows CI job becomes blocking.
-- [ ] Docs: move `instruction.md`, `improvement_plan.md`,
+      Both: `CHAP-INJ-006`, `CHAP-AGY-009`, `CHAP-AGY-010`, and
+      convention-only checks are scoped by config format.
+- [x] Windows CI job becomes blocking.
+- [x] Docs: move `instruction.md`, `improvement_plan.md`,
       `PROPOSED_FIXES.md` to `docs/history/`; shorten the README.
 
 ### 1.0.0
 
-- [ ] Release candidate tested against real installs (Clawdbot-style,
-      MCP, Claude Code).
-- [ ] Migration guide from 0.6.x.
+- [x] Release candidate tested against real installs (Clawdbot-style,
+      MCP, Claude Code). Claude Code and MCP on a real machine (which
+      found and fixed the empty-user-config case); no real OpenClaw or
+      Clawdbot install was available, so those rely on fixtures written
+      from OpenClaw's documentation.
+- [x] Migration guide from 0.6.x (`docs/MIGRATING-1.0.md`).
 
 ## After 1.0
 

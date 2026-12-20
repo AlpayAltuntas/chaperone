@@ -12,6 +12,98 @@ pipeline, even though it isn't a breaking API change in the usual sense.
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-20
+
+The release candidate for 1.0.0: everything planned in
+[`ROADMAP.md`](ROADMAP.md), with nothing left to change. Upgrading from
+0.6 is covered in [`docs/MIGRATING-1.0.md`](docs/MIGRATING-1.0.md).
+
+### Removed
+
+- **`chaperone check-update`** and **`scan --docker`**, the only places
+  Chaperone made a network call or started a process. Use
+  `npm outdated -g @alpay_altuntas/chaperone`, and `docker cp` followed
+  by a scan of the copy. Both now exit `1` pointing to the replacement.
+- **Importing the package's internals.** The package exports only
+  `./plugin` (plugin API types and `defineCheck`), `./report.schema.json`
+  and `./package.json`; the root import fails with
+  `ERR_PACKAGE_PATH_NOT_EXPORTED`. Source maps are no longer published.
+
+### May change CI results
+
+- **OpenClaw (`openclaw.json`)**: three new checks on OpenClaw's own keys.
+  `CHAP-INJ-006` (high/medium): a channel accepts messages from anyone
+  (`dmPolicy` or `groupPolicy` `"open"`). `CHAP-AGY-009`
+  (medium/high/critical): host commands run without approval, including
+  OpenClaw's default when no `tools.exec` mode and no sandbox are set.
+  `CHAP-AGY-010` (critical): elevated mode open to any sender. Seven
+  checks that read Chaperone's own config convention
+  (`CHAP-INJ-001/003/004/005`, `CHAP-OBS-001/002/003`) no longer run on
+  an `openclaw.json`, where they reported false positives; the report
+  lists them as not applicable. On the other sample installs, findings
+  are unchanged from 0.6.0.
+- A skill file the new parser can't read is listed under "Skipped"
+  rather than analyzed partially.
+
+### Added
+
+- **A stability contract** ([`docs/STABILITY.md`](docs/STABILITY.md)):
+  what 1.x covers by semver.
+- **JSON report schema**: reports carry `"schemaVersion": 1`, and
+  [`schema/report.schema.json`](schema/report.schema.json) (JSON Schema
+  2020-12) is published in the package.
+- **Plugin API version**: a plugin check may declare `apiVersion: 1`;
+  one written for another version is refused with a clear message.
+  `appliesToProfiles` and a new `appliesToConfig` field are validated,
+  and a load error names the invalid field.
+- **Config formats in the model**: a check can declare which formats it
+  reads (Chaperone's convention, OpenClaw), and `chaperone explain` and
+  `CHECKS.md` show it.
+- **Windows**: a report says when file modes couldn't be read, instead
+  of the permission checks silently finding nothing.
+- New guides: [`docs/USAGE.md`](docs/USAGE.md),
+  [`docs/PROFILES.md`](docs/PROFILES.md),
+  [`docs/PLUGINS.md`](docs/PLUGINS.md),
+  [`docs/MIGRATING-1.0.md`](docs/MIGRATING-1.0.md) and
+  [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+### Changed
+
+- **Shorter console reports**: several findings of one check share a
+  heading, with the OWASP mapping and a shared remediation shown once,
+  and paths are relative to the scanned install (`./` for its root). The
+  sample vulnerable report is about a fifth shorter.
+- **`chaperone scan` with no path** scans the current directory when it
+  holds an agent install, before probing the usual locations.
+- **A third of the install size** (about 35 MB to 11.5 MB): `commander`
+  is replaced by Node's `util.parseArgs`, `picocolors` by built-in ANSI
+  styles (same color detection: `NO_COLOR`, `FORCE_COLOR`,
+  `--no-color`), and the 24 MB TypeScript compiler by `acorn` with its
+  TypeScript plugin for skill analysis. Runtime dependencies go from six
+  to five. A scan of the sample vulnerable install is about three times
+  faster.
+- Help text is laid out by Chaperone itself (80 columns). Usage errors
+  keep the `error: …` form and exit code `1`.
+- The README is shorter, with reference material in `docs/`. The
+  original planning documents moved to `docs/history/`.
+
+### Fixed
+
+- `--all` accepts a Windows-style `C:\agents\*` pattern.
+- `--profile mcp` with no path skips a user-level config that defines no
+  servers (an empty Claude Desktop config, say) for the next one that
+  does, instead of reporting nothing scanned.
+- An internal error in a plugin's check no longer says it's a bug in
+  Chaperone.
+
+### Maintenance
+
+- The Windows CI job is blocking. Tests that need POSIX file modes skip
+  there; `.gitattributes` keeps LF line endings on Windows checkouts.
+- CI enforces a package-size budget (1 MB unpacked, 15 MB installed).
+- Tests that depended on file modes from the git checkout use installs
+  whose results don't vary by platform, umask or environment.
+
 ## [0.6.1] - 2026-12-19
 
 A security patch release. No change to checks, findings, scores, or
@@ -38,7 +130,6 @@ exit codes.
   dependencies (`minimatch`, `qs`); Stryker runs only in the
   non-blocking mutation job and isn't shipped.
 - Added [`ROADMAP.md`](ROADMAP.md), the plan from 0.6.1 to 1.0.0.
-
 - The bundled OSV advisory data is refreshed automatically: a monthly
   workflow (`.github/workflows/refresh-vulndb.yml`) runs
   `npm run refresh:vulndb` and opens a PR summarizing what changed (new
