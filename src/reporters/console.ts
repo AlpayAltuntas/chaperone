@@ -1,6 +1,6 @@
-import pc from 'picocolors';
 import { compareSeverity, SEVERITY_ORDER } from '../engine/severity.js';
 import type { Finding, FindingLocation, Severity } from '../model/types.js';
+import { ansi, detectColorSupport } from './ansi.js';
 import type { ScanMetadata } from './types.js';
 import { formatAdvisoryLabel, formatProfileLabel, formatScoreLabel } from './scoreLabel.js';
 
@@ -15,7 +15,7 @@ const SEVERITY_LABEL: Record<Severity, string> = {
 const IDENTITY = (text: string): string => text;
 
 export interface ConsoleReportOptions {
-  /** Defaults to true, letting picocolors auto-detect TTY/NO_COLOR. Pass false to force plain text (e.g. when writing to a file via --output). */
+  /** Defaults to true, which still turns color off on a non-TTY stream or when NO_COLOR is set (see ansi.ts). Pass false to force plain text (e.g. when writing to a file via --output). */
   color?: boolean;
   /** One compact line per finding (id + severity) instead of the full detail block. Ignored when summaryOnly is set. */
   quiet?: boolean;
@@ -27,8 +27,8 @@ export interface ConsoleReportOptions {
 
 /**
  * Renders findings + scan metadata as human-readable console text, grouped
- * by severity (critical first). By default colors come from picocolors,
- * which auto-disables itself on a non-TTY stream or when NO_COLOR is set;
+ * by severity (critical first). By default color follows the terminal
+ * (ansi.ts: off on a non-TTY stream or when NO_COLOR is set);
  * pass `{ color: false }` to force plain text regardless (e.g. before
  * writing to a file, where baked-in ANSI codes would be unwanted).
  */
@@ -37,22 +37,22 @@ export function formatConsoleReport(
   metadata: ScanMetadata,
   options: ConsoleReportOptions = {},
 ): string {
-  const colorEnabled = options.color ?? true;
+  const colorEnabled = (options.color ?? true) && detectColorSupport();
   const quiet = options.quiet ?? false;
   const summaryOnly = options.summaryOnly ?? false;
-  const bold = colorEnabled ? pc.bold : IDENTITY;
-  const green = colorEnabled ? pc.green : IDENTITY;
+  const bold = colorEnabled ? ansi.bold : IDENTITY;
+  const green = colorEnabled ? ansi.green : IDENTITY;
   const severityColor: Record<Severity, (text: string) => string> = colorEnabled
     ? {
-        critical: (text) => pc.bold(pc.red(text)),
-        high: (text) => pc.red(text),
-        medium: (text) => pc.yellow(text),
-        low: (text) => pc.cyan(text),
-        info: (text) => pc.gray(text),
+        critical: (text) => ansi.bold(ansi.red(text)),
+        high: (text) => ansi.red(text),
+        medium: (text) => ansi.yellow(text),
+        low: (text) => ansi.cyan(text),
+        info: (text) => ansi.gray(text),
       }
     : { critical: IDENTITY, high: IDENTITY, medium: IDENTITY, low: IDENTITY, info: IDENTITY };
 
-  const yellow = colorEnabled ? pc.yellow : IDENTITY;
+  const yellow = colorEnabled ? ansi.yellow : IDENTITY;
   const lines: string[] = [];
 
   lines.push(bold('Chaperone scan report'));
