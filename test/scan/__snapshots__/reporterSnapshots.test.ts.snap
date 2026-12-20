@@ -1541,7 +1541,7 @@ LOW (1)
 
   [CHAP-OBS-003] No documented kill switch / revocation path
     No documented quick way to stop the agent and revoke its access was found at the install root.
-    Location: <TARGET_ROOT> (KILL_SWITCH.md / STOP.md / kill-switch.sh / revoke.sh)
+    Location: ./ (KILL_SWITCH.md / STOP.md / kill-switch.sh / revoke.sh)
     OWASP: General
     Remediation: Document a kill switch (how to stop the agent) and a script or checklist to revoke/rotate its credentials.
 
