@@ -1,8 +1,8 @@
 # Chaperone check catalog
 
 This catalog lists every check Chaperone implements — the original set
-from `instruction.md` §7 (v1 Phase 3), plus checks added since via
-`improvement_plan.md`'s implementation plan. **Generated from the
+from the original build specification (v1 Phase 3), plus checks added
+since (see `docs/history/` and `DECISIONS.md`). **Generated from the
 `ALL_CHECKS` registry** (`src/checks/index.ts`) by `npm run
 docs:checks` — do not hand-edit; CI (`npm run docs:checks:check`) fails
 the build if this file is stale relative to the registry.
