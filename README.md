@@ -63,7 +63,6 @@ chaperone checks                # list every check Chaperone runs (id, title, se
 chaperone explain CHAP-SEC-001  # full detail for one check: detects, heuristic, remediation
 chaperone fix CHAP-SEC-001 ~/clawd --dry-run   # guided remediation — see below; NEVER run implicitly by scan
 chaperone version               # print the installed version
-chaperone check-update          # opt-in only — see below; NEVER run implicitly by any other command
 chaperone scan --help           # full flag reference
 ```
 
@@ -192,26 +191,25 @@ chaperone scan test/fixtures/clean-agent        # hardened sample
 Full flag reference (see [How to use](#how-to-use) above for examples of
 each):
 
-| Flag                          | Effect                                                                           | Env var                   |
-| ----------------------------- | -------------------------------------------------------------------------------- | ------------------------- |
-| `--format <format>`           | `console` (default, colored), `json`, `sarif`, `markdown`, `gha`, or `html`      | `CHAPERONE_FORMAT`        |
-| `--fail-on <severity>`        | Minimum severity for a non-zero exit code (default: `high`)                      | `CHAPERONE_FAIL_ON`       |
-| `--output <file>`             | Write the report to a file instead of stdout                                     | `CHAPERONE_OUTPUT`        |
-| `--only <ids>`                | Run only the listed check IDs (comma-separated)                                  |                           |
-| `--skip <ids>`                | Skip the listed check IDs (comma-separated)                                      |                           |
-| `--only-category <cats>`      | Display filter: only show findings in these categories (comma-separated)         | `CHAPERONE_ONLY_CATEGORY` |
-| `--skip-category <cats>`      | Display filter: hide findings in these categories (comma-separated)              | `CHAPERONE_SKIP_CATEGORY` |
-| `--min-severity <severity>`   | Display filter: only show findings at or above this severity                     | `CHAPERONE_MIN_SEVERITY`  |
-| `--quiet`                     | One compact line per finding (id + severity) instead of full detail              |                           |
-| `--summary-only`              | Print only the summary line and posture score, no per-finding detail             |                           |
-| `--no-color`                  | Disable colored console output                                                   |                           |
-| `--config <file>`             | Suppression/override config file (default: `./.chaperonerc.json` if present)     | `CHAPERONE_CONFIG`        |
-| `--vuln-db <file>`            | An OSV JSON export to match dependencies against, alongside the bundled snapshot | `CHAPERONE_VULN_DB`       |
-| `--baseline <file>`           | A prior saved JSON report — report (and fail on) only findings new since it      | `CHAPERONE_BASELINE`      |
-| `--profile <profile>`         | Discovery profile: `default`, `mcp`, or `claude-code` (auto-detected if unset)   | `CHAPERONE_PROFILE`       |
-| `--all <pattern>`             | Scan every immediate subdirectory of a parent, one aggregate report              | `CHAPERONE_ALL`           |
-| `--docker <container[:path]>` | Scan a container's filesystem via `docker cp` (read-only)                        | `CHAPERONE_DOCKER`        |
-| `--plugin <path>`             | Load a third-party check module (repeatable) — no sandboxing, trust it fully     |                           |
+| Flag                        | Effect                                                                           | Env var                   |
+| --------------------------- | -------------------------------------------------------------------------------- | ------------------------- |
+| `--format <format>`         | `console` (default, colored), `json`, `sarif`, `markdown`, `gha`, or `html`      | `CHAPERONE_FORMAT`        |
+| `--fail-on <severity>`      | Minimum severity for a non-zero exit code (default: `high`)                      | `CHAPERONE_FAIL_ON`       |
+| `--output <file>`           | Write the report to a file instead of stdout                                     | `CHAPERONE_OUTPUT`        |
+| `--only <ids>`              | Run only the listed check IDs (comma-separated)                                  |                           |
+| `--skip <ids>`              | Skip the listed check IDs (comma-separated)                                      |                           |
+| `--only-category <cats>`    | Display filter: only show findings in these categories (comma-separated)         | `CHAPERONE_ONLY_CATEGORY` |
+| `--skip-category <cats>`    | Display filter: hide findings in these categories (comma-separated)              | `CHAPERONE_SKIP_CATEGORY` |
+| `--min-severity <severity>` | Display filter: only show findings at or above this severity                     | `CHAPERONE_MIN_SEVERITY`  |
+| `--quiet`                   | One compact line per finding (id + severity) instead of full detail              |                           |
+| `--summary-only`            | Print only the summary line and posture score, no per-finding detail             |                           |
+| `--no-color`                | Disable colored console output                                                   |                           |
+| `--config <file>`           | Suppression/override config file (default: `./.chaperonerc.json` if present)     | `CHAPERONE_CONFIG`        |
+| `--vuln-db <file>`          | An OSV JSON export to match dependencies against, alongside the bundled snapshot | `CHAPERONE_VULN_DB`       |
+| `--baseline <file>`         | A prior saved JSON report — report (and fail on) only findings new since it      | `CHAPERONE_BASELINE`      |
+| `--profile <profile>`       | Discovery profile: `default`, `mcp`, or `claude-code` (auto-detected if unset)   | `CHAPERONE_PROFILE`       |
+| `--all <pattern>`           | Scan every immediate subdirectory of a parent, one aggregate report              | `CHAPERONE_ALL`           |
+| `--plugin <path>`           | Load a third-party check module (repeatable) — no sandboxing, trust it fully     |                           |
 
 `--only-category`/`--skip-category`/`--min-severity` are **display
 filters only** — they change what's printed, never what's checked or
@@ -385,24 +383,20 @@ machine-parseable file; every other format prints one
 `===== Target N/M: <path> =====`-separated section per install.
 `--output <file>` writes one combined file, not N separate ones.
 
-### Docker-aware scanning (`--docker`)
+### Scanning a container
 
-Scan a container's filesystem directly, without needing a shell (or
-anything at all) running inside it:
+Copy the agent's files out with `docker cp` (read-only, and it works on
+a stopped container), then scan the copy:
 
 ```bash
-chaperone scan --docker my-agent-container:/agent-root
-chaperone scan --docker my-agent-container   # defaults to the container's root
+docker cp my-agent-container:/agent-root ./agent-copy
+chaperone scan ./agent-copy
 ```
 
-Reads the container via `docker cp` (read-only, works on a stopped
-container too) into a throwaway local temp directory, then runs the
-exact same discovery pipeline used for a local install — cleaned up
-automatically when the scan finishes. Requires the `docker` CLI on
-`PATH` and a reachable daemon; **not** a live `docker exec` introspection
-of the running process — see `DECISIONS.md`, Phase 20 for what that
-means for env-var-injected secrets (`docker-compose.yml`'s
-`environment:`/`env_file:`) that this doesn't (yet) resolve.
+Chaperone itself never starts another process: the `--docker` option of
+0.6 was removed in 0.9.9 for that reason (see `ROADMAP.md`). Secrets
+injected at run time (`docker-compose.yml`'s `environment:`/`env_file:`)
+aren't in the copied files.
 
 ### Plugins (`--plugin`)
 
@@ -512,175 +506,12 @@ removing a value doesn't remove it from history.
 chaperone init        # writes ./.chaperonerc.json with every option explained; never overwrites
 ```
 
-### Checking for updates (`chaperone check-update`)
-
-**Opt-in only — never run automatically, by `scan` or anything else.**
-
-```bash
-chaperone check-update
-```
-
-Queries the npm registry for the latest published version and compares
-it against the one you're running; prints an install command if you're
-behind, or confirms you're current. This is the one place in the whole
-CLI that makes an outbound network call outside `npm run refresh:vulndb`
-(see [Security & ethics](#security--ethics)) — and even here, only when
-you explicitly ask for it.
-
-A complete GitHub Actions workflow that fails the build on high+
-findings, uploads results to GitHub code scanning, and keeps the HTML
-report as a build artifact:
-
-```yaml
-name: chaperone
-on: [push, pull_request]
-
-permissions:
-  contents: read
-  security-events: write # upload-sarif
-
-jobs:
-  scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm install -g @alpay_altuntas/chaperone
-
-      - name: Chaperone security scan
-        run: chaperone scan ./agent --format sarif --output chaperone.sarif --fail-on high
-
-      - name: HTML report
-        if: always()
-        run: chaperone scan ./agent --format html --output chaperone.html --fail-on critical || true
-
-      - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: chaperone.sarif
-          category: chaperone
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: chaperone-report
-          path: chaperone.html
-```
-
-The SARIF output is shaped for code scanning. File paths are relative to
-the enclosing git repository (`uriBaseId: SRCROOT`), so alerts land on
-the right files and the report never contains your local directory
-layout. Each result carries a stable `partialFingerprints` entry, so an
-alert keeps its identity across runs. Each rule has a
-`security-severity`, so the Critical/High/Medium/Low label shows in the
-Security tab. Every check that ran is listed as a rule, so fixing a
-finding closes its alert.
-
-Two lighter-weight GitHub-native alternatives, when the full code-scanning
-upload flow is more than a given job needs:
-
-```yaml
-# Inline PR annotations, no upload step needed — GitHub parses these
-# workflow commands live from the step's own output.
-- run: chaperone scan ~/clawd --format gha --fail-on high
-
-# Or post the findings as a PR comment.
-- run: chaperone scan ~/clawd --format markdown --output report.md --fail-on high
-- run: gh pr comment "$PR_NUMBER" --body-file report.md
-  if: always()
-  env:
-    GH_TOKEN: ${{ github.token }}
-```
-
-## Checks
-
-Chaperone runs 38 checks across six categories — secrets & credential
-hygiene, excessive agency & permissions, supply chain & skill provenance,
-prompt-injection surface, exposure & network posture, and observability &
-recoverability. Every check maps to an OWASP LLM Top 10 category and ships
-remediation guidance.
-
-See **[CHECKS.md](CHECKS.md)** (generated from the check registry via `npm
-run docs:checks` — see `improvement_plan.md` 4.2) for the full catalog and
-the posture-score formula, `chaperone checks` for a quick id/title/severity
-listing, or `chaperone explain <check-id>` for one check's full detail
-from the terminal.
-
-## How Chaperone relates to other tools
-
-Chaperone isn't trying to replace generic secret/dependency scanners —
-several already do parts of what the `CHAP-SEC-*`/`CHAP-SUP-*` categories
-do, generically and well:
-
-- **[gitleaks](https://github.com/gitleaks/gitleaks)** /
-  **[trufflehog](https://github.com/trufflesecurity/trufflehog)** — generic
-  secret scanning across any codebase, including git history. Chaperone's
-  secret detection (`CHAP-SEC-001/002`) is narrower (config-file-shaped,
-  no history scanning) but knows what an agent config file's fields mean
-  (a `gateway.auth.token` vs. an arbitrary string).
-- **`npm audit`** / **[Snyk](https://snyk.io)** — real, live, comprehensive
-  dependency vulnerability databases. `CHAP-SUP-003` (Phase 18) matches
-  dependencies against a small, bundled, _offline_ snapshot of known
-  advisories for a curated set of well-known packages (refreshed
-  periodically out-of-band, never fetched live during a scan) — a real
-  match against real data, but nowhere near `npm audit`'s live coverage
-  of the whole npm ecosystem. Run `npm audit` too; Chaperone doesn't
-  replace it.
-
-**What none of those tools cover, and what Chaperone actually exists
-for**, is everything agent-specific: whether a skill can run arbitrary
-shell commands with no allowlist (`CHAP-AGY-*`), whether inbound messages
-can drive tool execution with no trust boundary (`CHAP-INJ-*`), and
-whether the gateway bridging those messages is exposed or weakly
-authenticated (`CHAP-NET-*`/`CHAP-OBS-*`). Run Chaperone _alongside_
-those tools, not instead of them.
-
-## Known limitations
-
-Chaperone is a static, offline, v1 linter — not a substitute for a real
-audit. Worth knowing before you trust its output:
-
-- **The default profile's schema is only partly a real one.** For
-  OpenClaw's `openclaw.json`, the gateway keys follow its documentation;
-  the `trust.*`, `logging.*`, and skill-manifest conventions the other
-  default-profile checks read are Chaperone's own documented convention,
-  not OpenClaw's (`channels.*.dmPolicy`, `tools.exec.*`). See
-  `DECISIONS.md`.
-- **The bundled vulnerability and malware data is curated, not
-  comprehensive.** `CHAP-SUP-003`/`007` track about 80 commonly used npm
-  packages and a watchlist of compromised ones (see
-  `src/checks/shared/vulnDb.ts` and `maliciousDb.ts`), refreshed
-  out-of-band via `npm run refresh:vulndb`, never fetched during a scan
-  (see [Security & ethics](#security--ethics)). The report header shows
-  the snapshot date. Pass a full OSV export with `--vuln-db`, or run
-  `npm audit`, for complete coverage.
-- **`CHAP-SEC-007` is skipped when `CI` is set**, since Chaperone's
-  environment there is the runner's, not the agent's. `--only
-CHAP-SEC-007` runs it anyway.
-- **A few heuristics are static proxies, not confirmed findings** — most
-  notably `CHAP-INJ-002` ("tool output treated as trusted"), which flags
-  the _shape_ of a risky pattern (a skill that both ingests external data
-  and can run shell commands) rather than tracing real data flow.
-- **Python skill capability detection is regex-based, not AST-based.**
-  JS/TS skills get real parse-tree analysis (import/require binding
-  resolution, aliased-import tracking — see `CHECKS.md`); `.py` files
-  (Phase 16) get a simpler pattern match over raw source text —
-  `subprocess`/`os.system`/`eval`/`requests.*` and similar. It can
-  false-positive on a pattern inside a comment/string and false-negative
-  on an unconventional spelling (e.g. `delete_file` doesn't match the
-  standalone word `delete`) — a documented v1-equivalent limitation for
-  Python, not held to JS/TS's AST-based bar.
-
 ## Security & ethics
 
 These are hard requirements Chaperone holds itself to, not suggestions:
 
 1. **Read-only.** `chaperone scan` never writes to, modifies, moves, or
-   deletes any file in the target installation — including a `--docker`
-   target's container: `docker cp` only ever reads from it. The one
+   deletes any file in the target installation. The one
    exception in this entire codebase is the separate, explicitly opt-in
    `chaperone fix` command (see [Guided
    remediation](#guided-remediation-chaperone-fix) above) — and even
@@ -696,14 +527,9 @@ scan` itself has no write capability at all, regardless of any flag.
    exception in this whole codebase is `npm run refresh:vulndb` — an
    explicit, maintainer-run, out-of-band script (never part of `scan`,
    `test`, `build`, or CI) that refreshes that snapshot from OSV.dev.
-   `--docker` talks to the local Docker daemon over its local socket to
-   read a container's filesystem — not an outbound connection to the
-   internet, the thing this guarantee is actually about — but it is the
-   one place `chaperone scan` itself spawns a subprocess at all; see
-   `DECISIONS.md`, Phase 20. `chaperone check-update` is the one
-   command that makes a real outbound network call to the internet (the
-   npm registry) — entirely separate from `scan`, opt-in only, and
-   never run automatically by anything.
+   No Chaperone command makes a network call or starts another
+   process; to check for a newer version, run
+   `npm outdated -g @alpay_altuntas/chaperone`.
 3. **No exfiltration.** Anything Chaperone reads stays local. Reports are
    written only where you direct them. Secrets are masked in all output.
 4. **Defensive framing only.** Chaperone identifies weaknesses in your own

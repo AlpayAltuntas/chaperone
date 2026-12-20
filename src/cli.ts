@@ -3,7 +3,6 @@ import { realpathSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { ALL_CHECKS } from './checks/index.js';
-import { checkForUpdate, renderUpdateCheckResult } from './checkUpdate.js';
 import { findNewFindings, loadBaseline } from './config/baseline.js';
 import {
   applyChaperoneConfig,
@@ -11,7 +10,6 @@ import {
   loadChaperoneConfig,
   type ChaperoneConfig,
 } from './config/chaperoneConfig.js';
-import { extractDockerSource } from './discovery/dockerSource.js';
 import { errorMessage } from './discovery/errors.js';
 import { DISCOVERY_PROFILES, discoverAgent, type DiscoveryProfile } from './discovery/index.js';
 import { detectProfile } from './discovery/profileDetection.js';
@@ -60,7 +58,6 @@ interface ScanCommandOptions {
   /** Unset means auto-detect per target (PROPOSED_FIXES.md 6.3). */
   profile?: DiscoveryProfile;
   all?: string;
-  docker?: string;
   plugin?: string[];
 }
 
@@ -200,8 +197,6 @@ function runCheckSuite(
 interface OneTargetSpec {
   /** Passed straight through to discoverAgent as targetPath. */
   targetPath: string | undefined;
-  /** Overrides the report's displayed `target` — used by --docker, whose real targetPath is a throwaway temp directory the user never asked to see. */
-  displayTarget?: string;
 }
 
 interface OneTargetResult {
@@ -215,7 +210,7 @@ interface OneTargetResult {
 /**
  * The full discover -> check -> config/baseline-adjust -> display-filter
  * pipeline for exactly one target — factored out of the scan action so
- * --all (improvement_plan.md 3.2) and --docker (3.3) can run it once per
+ * --all (improvement_plan.md 3.2) can run it once per
  * target and let reporters/index.ts's renderMultiTargetReport aggregate
  * the results, while a single target (still the overwhelming majority of
  * invocations) goes through the exact same function with no behavior
@@ -306,7 +301,7 @@ function scanOneTarget(
 
   const checksRun = new Set(suite?.checksRun ?? []);
   const metadata: ScanMetadata = {
-    target: spec.displayTarget ?? model.targetRoot,
+    target: model.targetRoot,
     targetRootResolved,
     timestamp: new Date().toISOString(),
     toolVersion: VERSION,
@@ -425,17 +420,7 @@ export function buildProgram(): Command {
       new Option(
         '--all <pattern>',
         `scan every immediate subdirectory of a parent (\`~/agents/*\` — quote it so your shell doesn't expand it first), producing one aggregate report; a pattern with no trailing /* is a single directory`,
-      )
-        .env('CHAPERONE_ALL')
-        .conflicts('docker'),
-    )
-    .addOption(
-      new Option(
-        '--docker <container[:path]>',
-        "scan a container's filesystem via `docker cp` (read-only; path defaults to the container root)",
-      )
-        .env('CHAPERONE_DOCKER')
-        .conflicts('all'),
+      ).env('CHAPERONE_ALL'),
     )
     .option(
       '--plugin <path>',
@@ -526,22 +511,11 @@ export function buildProgram(): Command {
           }
         }
 
-        // Resolves the target(s) to scan: --docker (one container,
-        // extracted read-only to a throwaway temp dir via `docker cp` —
-        // improvement_plan.md 3.3), --all (every immediate subdirectory
-        // of a parent — 3.2), or the ordinary single positional path.
-        // Mutually exclusive, enforced by the options' own .conflicts().
-        let dockerCleanup: (() => void) | undefined;
+        // Resolves the target(s) to scan: --all (every immediate
+        // subdirectory of a parent — improvement_plan.md 3.2), or the
+        // ordinary single positional path.
         let targetSpecs: OneTargetSpec[];
-        if (options.docker !== undefined) {
-          try {
-            const { localDir, cleanup } = extractDockerSource(options.docker);
-            dockerCleanup = cleanup;
-            targetSpecs = [{ targetPath: localDir, displayTarget: `docker:${options.docker}` }];
-          } catch (err) {
-            command.error(errorMessage(err));
-          }
-        } else if (options.all !== undefined) {
+        if (options.all !== undefined) {
           let roots: string[];
           try {
             roots = expandAllPattern(options.all);
@@ -556,55 +530,49 @@ export function buildProgram(): Command {
           targetSpecs = [{ targetPath }];
         }
 
-        try {
-          const results = targetSpecs.map((spec) =>
-            scanOneTarget(spec, checks, options, command, rcConfig, baseline, knownIds),
-          );
+        const results = targetSpecs.map((spec) =>
+          scanOneTarget(spec, checks, options, command, rcConfig, baseline, knownIds),
+        );
 
-          const { output } = options;
-          // Colors are meant for an interactive terminal; force plain
-          // text before writing a saved report file (or when --no-color
-          // is passed) so a saved file isn't full of ANSI codes.
-          const colorEnabled = output !== undefined ? false : options.color;
-          const targetReports: TargetReport[] = results.map((r) => ({
-            findings: r.displayFindings,
-            metadata: r.metadata,
-          }));
-          const report = renderMultiTargetReport(options.format, targetReports, {
-            console: {
-              color: colorEnabled,
-              ...(options.quiet !== undefined ? { quiet: options.quiet } : {}),
-              ...(options.summaryOnly !== undefined ? { summaryOnly: options.summaryOnly } : {}),
-            },
-            ...(rcConfig.scoreWeights !== undefined ? { scoreWeights: rcConfig.scoreWeights } : {}),
-          });
+        const { output } = options;
+        // Colors are meant for an interactive terminal; force plain
+        // text before writing a saved report file (or when --no-color
+        // is passed) so a saved file isn't full of ANSI codes.
+        const colorEnabled = output !== undefined ? false : options.color;
+        const targetReports: TargetReport[] = results.map((r) => ({
+          findings: r.displayFindings,
+          metadata: r.metadata,
+        }));
+        const report = renderMultiTargetReport(options.format, targetReports, {
+          console: {
+            color: colorEnabled,
+            ...(options.quiet !== undefined ? { quiet: options.quiet } : {}),
+            ...(options.summaryOnly !== undefined ? { summaryOnly: options.summaryOnly } : {}),
+          },
+          ...(rcConfig.scoreWeights !== undefined ? { scoreWeights: rcConfig.scoreWeights } : {}),
+        });
 
-          if (output !== undefined) {
-            try {
-              writeFileSync(output, report.endsWith('\n') ? report : `${report}\n`);
-            } catch (err) {
-              command.error(`Could not write report to '${output}': ${errorMessage(err)}`);
-            }
-          } else {
-            console.log(report);
+        if (output !== undefined) {
+          try {
+            writeFileSync(output, report.endsWith('\n') ? report : `${report}\n`);
+          } catch (err) {
+            command.error(`Could not write report to '${output}': ${errorMessage(err)}`);
           }
+        } else {
+          console.log(report);
+        }
 
-          // A scan that never located an installation is treated the
-          // same as hitting the fail-on threshold — automation should
-          // never read a "nothing was scanned" run as a silent pass. A
-          // batch (--all) run fails if ANY target does.
-          const failed = results.some(
-            (r) =>
-              !r.targetRootResolved ||
-              r.findings.some((finding) =>
-                severityMeetsThreshold(finding.severity, options.failOn),
-              ),
-          );
-          if (failed) {
-            process.exitCode = 1;
-          }
-        } finally {
-          dockerCleanup?.();
+        // A scan that never located an installation is treated the
+        // same as hitting the fail-on threshold — automation should
+        // never read a "nothing was scanned" run as a silent pass. A
+        // batch (--all) run fails if ANY target does.
+        const failed = results.some(
+          (r) =>
+            !r.targetRootResolved ||
+            r.findings.some((finding) => severityMeetsThreshold(finding.severity, options.failOn)),
+        );
+        if (failed) {
+          process.exitCode = 1;
         }
       } catch (err) {
         console.error(`chaperone: unexpected error: ${errorMessage(err)}`);
@@ -752,32 +720,6 @@ export function buildProgram(): Command {
     .description('Print version')
     .action(() => {
       console.log(VERSION);
-    });
-
-  // Opt-in update check (improvement_plan.md 3.15/Phase 24) — a
-  // separate, manually-invoked subcommand (chosen over the plan's own
-  // illustrative `--check-update` flag syntax, for consistency with
-  // every other top-level utility action in this CLI — version/checks/
-  // explain/fix are all subcommands, none is a bare root-level flag).
-  // Never run implicitly by `scan` or any other command, never on by
-  // default — see DECISIONS.md, Phase 24. The one async subcommand
-  // action in this CLI (a real network call can't be done
-  // synchronously) — deliberately NOT converted the whole program to
-  // `parseAsync()`/an async `run()` for it, the same reasoning Phase 21
-  // applied to plugin loading: Node's event loop naturally stays alive
-  // until the fetch settles, so `program.parse()`'s existing
-  // fire-and-forget synchronous call still completes correctly; only
-  // this one command needed to change, not the whole CLI's sync
-  // contract every other test relies on.
-  program
-    .command('check-update')
-    .description(
-      'Check the npm registry for a newer published version (opt-in only — never run automatically)',
-    )
-    .action(() => {
-      void checkForUpdate().then((result) => {
-        console.log(renderUpdateCheckResult(result));
-      });
     });
 
   return program;
