@@ -13,16 +13,17 @@
   "bin": {
     "chaperone": "dist/cli.js"
   },
-  "main": "dist/cli.js",
-  "types": "dist/cli.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/cli.d.ts",
-      "import": "./dist/cli.js"
-    }
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./report.schema.json": "./schema/report.schema.json",
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "schema"
   ],
   "publishConfig": {
     "access": "public"
@@ -56,6 +57,8 @@
     "typecheck:tests": "tsc -p tsconfig.eslint.json --noEmit",
     "docs:checks": "tsx scripts/generateChecksDoc.ts",
     "docs:checks:check": "tsx scripts/generateChecksDoc.ts --check",
+    "docs:schema": "tsx scripts/generateReportSchema.ts",
+    "docs:schema:check": "tsx scripts/generateReportSchema.ts --check",
     "refresh:vulndb": "tsx scripts/refreshVulnDb.ts",
     "mutation": "stryker run"
   },

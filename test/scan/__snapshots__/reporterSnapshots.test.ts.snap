@@ -57,6 +57,7 @@ Scanned at <TIMESTAMP> — chaperone v0.1.0</p>
 
 exports[`reporter output — golden-file snapshots (improvement_plan.md 5.1) > clean-agent > matches the golden json output 1`] = `
 "{
+  "schemaVersion": 1,
   "tool": {
     "name": "chaperone",
     "version": "0.1.0"
@@ -1884,6 +1885,7 @@ Scanned at <TIMESTAMP> — chaperone v0.1.0</p>
 
 exports[`reporter output — golden-file snapshots (improvement_plan.md 5.1) > vulnerable-agent > matches the golden json output 1`] = `
 "{
+  "schemaVersion": 1,
   "tool": {
     "name": "chaperone",
     "version": "0.1.0"

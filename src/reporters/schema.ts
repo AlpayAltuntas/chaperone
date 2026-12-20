@@ -12,7 +12,13 @@ import {
  * `formatJsonReport` validates every report against this before emitting
  * it, so schema-stability is enforced, not just documented.
  */
+/** Bumped only on a breaking change to the JSON report (docs/STABILITY.md). */
+export const REPORT_SCHEMA_VERSION = 1;
+
 export const ScanReportSchema = z.object({
+  // Optional when reading, so a 0.6 report still loads as a --baseline;
+  // every report Chaperone writes sets it.
+  schemaVersion: z.literal(REPORT_SCHEMA_VERSION).optional(),
   tool: z.object({
     name: z.literal('chaperone'),
     version: z.string(),

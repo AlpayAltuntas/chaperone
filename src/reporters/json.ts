@@ -1,6 +1,6 @@
 import { computeScore, SCORE_VERSION } from '../engine/severity.js';
 import type { Finding, Severity } from '../model/types.js';
-import { ScanReportSchema, type ScanReport } from './schema.js';
+import { REPORT_SCHEMA_VERSION, ScanReportSchema, type ScanReport } from './schema.js';
 import type { ScanMetadata } from './types.js';
 
 export function buildScanReport(
@@ -15,6 +15,7 @@ export function buildScanReport(
   }
 
   return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
     tool: { name: 'chaperone', version: metadata.toolVersion },
     target: metadata.target,
     targetRootResolved: metadata.targetRootResolved,
