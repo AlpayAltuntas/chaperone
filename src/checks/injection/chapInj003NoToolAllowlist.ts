@@ -12,6 +12,7 @@ export const chapInj003NoToolAllowlist: Check = {
   severity: 'high',
   category: 'injection',
   appliesToProfiles: ['default'],
+  appliesToConfig: ['chaperone'],
   owasp: OWASP,
   detects: 'Any inbound message being able to invoke any tool.',
   heuristic:

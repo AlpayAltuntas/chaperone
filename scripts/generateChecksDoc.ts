@@ -126,6 +126,11 @@ function renderCheck(check: Check): string {
     ...(check.appliesToProfiles !== undefined
       ? [`- **Profiles:** ${check.appliesToProfiles.map((p) => `\`${p}\``).join(', ')} only`]
       : []),
+    ...(check.appliesToConfig !== undefined
+      ? [
+          `- **Config formats:** ${check.appliesToConfig.map((d) => (d === 'openclaw' ? 'OpenClaw `openclaw.json`' : "Chaperone's convention")).join(', ')} only`,
+        ]
+      : []),
     `- **Detects:** ${check.detects}`,
     `- **Heuristic:** ${check.heuristic}`,
     `- **Remediation:** ${check.remediation}`,

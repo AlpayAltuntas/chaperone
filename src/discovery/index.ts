@@ -191,7 +191,17 @@ function discoverAtRoot(
 
   const model: AgentModel = {
     targetRoot,
-    config: { path: configPath, format, data, secretFields, keyLines },
+    config: {
+      path: configPath,
+      format,
+      dialect:
+        configPath !== null && path.basename(configPath) === 'openclaw.json'
+          ? 'openclaw'
+          : 'chaperone',
+      data,
+      secretFields,
+      keyLines,
+    },
     sidecarSecretFiles: sidecarResult.files,
     git,
     permissions,
