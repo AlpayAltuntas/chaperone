@@ -59,7 +59,7 @@ jobs:
 
       # Size budget (ROADMAP.md, 0.7.0): what `npm install -g` downloads
       # and keeps. 0.6.0 was 1.2 MB unpacked and about 35 MB installed;
-      # 0.9.9 is about 0.75 MB and 11.5 MB (zod is 8 MB of that).
+      # 0.7.0 is about 0.75 MB and 11.5 MB (zod is 8 MB of that).
       - name: Package size budget
         run: |
           set -e
@@ -96,7 +96,7 @@ jobs:
             node: 24
           - os: macos-latest
             node: 22
-          # Blocking since 0.9.9. Tests that need POSIX file modes skip
+          # Blocking since 0.7.0. Tests that need POSIX file modes skip
           # on Windows, where Chaperone reports modes as unknown and says
           # so in the report.
           - os: windows-latest

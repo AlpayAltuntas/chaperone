@@ -12,10 +12,10 @@ pipeline, even though it isn't a breaking API change in the usual sense.
 
 ## [Unreleased]
 
-## [0.9.9] - 2026-12-20
+## [0.7.0] - 2026-12-20
 
-The release candidate for 1.0.0: everything planned in
-[`ROADMAP.md`](ROADMAP.md), with nothing left to change. Upgrading from
+Everything planned for 1.0.0 in [`ROADMAP.md`](ROADMAP.md), released as
+0.7.0 so it can be used before 1.0.0 declares it stable. Upgrading from
 0.6 is covered in [`docs/MIGRATING-1.0.md`](docs/MIGRATING-1.0.md).
 
 ### Removed

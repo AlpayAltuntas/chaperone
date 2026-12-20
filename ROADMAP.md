@@ -55,6 +55,10 @@ the obfuscation `CHAP-SUP-005` exists to flag.
 
 ## Releases
 
+The 0.7.0, 0.8.0 and 0.9.0 stages below all shipped together in release
+**0.7.0** (2026-12-20). 1.0.0 follows once it has been in use, with no
+further changes planned.
+
 ### 0.6.1 — Security patch
 
 - [x] zod 4.6.6 (CVE-2023-54404); `npm audit --omit=dev` is clean.
@@ -80,8 +84,8 @@ the obfuscation `CHAP-SUP-005` exists to flag.
 - [x] Remove `legacy-peer-deps=true` from `.npmrc` if nothing needs it.
       Kept: a fresh resolve still crashes npm 10.9 without it (DECISIONS.md).
 - [x] Deprecation warnings for `check-update` and `--docker`. Superseded:
-      no 0.7/0.8 release was published, so both were removed outright in
-      0.9.9, and using them prints the replacement.
+      the 0.7, 0.8 and 0.9 stages shipped together as release 0.7.0, so
+      both were removed outright, and using them prints the replacement.
 
 Target runtime dependencies: `yaml`, `ignore`, `zod` (+ the parser, if
 the spike succeeds). Reached: those three plus `acorn` and its
@@ -97,7 +101,7 @@ TypeScript plugin.
       only the types plugin authors need.
 - [x] Remove `check-update` and `--docker`.
 
-### 0.9.0 — Polish and coverage (shipped as 0.9.9, the 1.0.0 candidate)
+### 0.9.0 — Polish and coverage
 
 - [x] Shorter reports: group repeated findings of one check, show paths
       relative to the target.

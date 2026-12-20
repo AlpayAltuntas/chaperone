@@ -580,17 +580,17 @@ export const COMMANDS: readonly CommandSpec[] = [
 ];
 
 /**
- * Commands and options removed in 0.9.9 (ROADMAP.md), each with what to
+ * Commands and options removed in 0.7.0 (ROADMAP.md), each with what to
  * use instead, so an old script fails with directions rather than a bare
  * "unknown" error.
  */
 const REMOVED_COMMANDS: Readonly<Record<string, string>> = {
   'check-update':
-    "'chaperone check-update' was removed in 0.9.9, so no Chaperone command makes a network call. Run: npm outdated -g @alpay_altuntas/chaperone",
+    "'chaperone check-update' was removed in 0.7.0, so no Chaperone command makes a network call. Run: npm outdated -g @alpay_altuntas/chaperone",
 };
 const REMOVED_SCAN_OPTIONS: Readonly<Record<string, string>> = {
   docker:
-    "'--docker' was removed in 0.9.9, so Chaperone never starts another process. Copy the files out and scan the copy: docker cp <container>:<path> ./agent-copy && chaperone scan ./agent-copy",
+    "'--docker' was removed in 0.7.0, so Chaperone never starts another process. Copy the files out and scan the copy: docker cp <container>:<path> ./agent-copy && chaperone scan ./agent-copy",
 };
 
 export function formatHelp(command?: string): string {

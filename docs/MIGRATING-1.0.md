@@ -1,4 +1,7 @@
-# Upgrading from 0.6 to 1.0
+# Upgrading from 0.6 to 0.7 and 1.0
+
+Everything here shipped in 0.7.0; 1.0.0 declares the same behavior
+stable, so the steps are the same for either.
 
 Most setups need no changes: `chaperone scan <path>` with the same flags
 works as before. This page lists what can affect you, most likely first.

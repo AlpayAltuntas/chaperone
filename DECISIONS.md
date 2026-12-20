@@ -2746,7 +2746,7 @@ null (reading 'edgesOut')`) without it.
   100 (A), which `test/scan/fullCatalog.test.ts` asserts. The README's
   "try it" example now shows that setup instead of changing the fixture.
 
-## 0.9.9 — Windows, docs and the release candidate (ROADMAP.md)
+## Release 0.7.0 — Windows, docs, and shipping the 1.0 plan (ROADMAP.md)
 
 - **Windows is blocking, with honest skips.** Node's file modes on
   Windows are synthesized from the read-only attribute, so POSIX-mode

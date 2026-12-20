@@ -1,7 +1,7 @@
 # Chaperone — Proposed Fixes (post-0.2.1)
 
 > **Complete.** Every batch below shipped in **0.6.0** (2026-10-04);
-> the Windows CI follow-up noted under Progress shipped in 0.9.9. Kept as
+> the Windows CI follow-up noted under Progress shipped in 0.7.0. Kept as
 > the record of why each change was made; `DECISIONS.md` has the details.
 
 A fresh backlog written on 2026-10-03, after every item in
