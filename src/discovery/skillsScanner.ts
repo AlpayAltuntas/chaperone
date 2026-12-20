@@ -148,7 +148,7 @@ function scanOneSkill(
     sourceContents.map((source) =>
       'prepass' in source
         ? source.prepass
-        : detectCapabilitiesForFile(source.path, source.kind, source.content),
+        : detectCapabilitiesForFile(source.path, source.kind, source.content, skipped),
     ),
   );
 
@@ -363,15 +363,24 @@ function detectCapabilitiesForFile(
   filePath: string,
   kind: SourceKind,
   content: string,
+  skipped: SkippedEntry[],
 ): DetectedCapabilities {
   if (kind === 'python') {
     return detectPythonCapabilities(content, filePath);
   }
-  // An extensionless Node script is parsed as plain JS.
+  // An extensionless Node script is parsed as plain JS. A file that
+  // doesn't parse is reported, so a skill isn't shown as clean only
+  // because its code couldn't be read.
   return detectCapabilities(
     path.extname(filePath) === '' ? `${filePath}.js` : filePath,
     content,
     filePath,
+    () => {
+      skipped.push({
+        path: filePath,
+        reason: 'could not parse as JavaScript/TypeScript; capabilities not analyzed',
+      });
+    },
   );
 }
 

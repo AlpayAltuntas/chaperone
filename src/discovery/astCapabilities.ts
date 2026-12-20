@@ -1,4 +1,5 @@
-import ts from 'typescript';
+import { tsPlugin } from '@sveltejs/acorn-typescript';
+import { Parser, type Options } from 'acorn';
 import type { CapabilityEvidence } from '../model/types.js';
 import { splitWordSegments } from './wordSegments.js';
 
@@ -26,12 +27,162 @@ import { splitWordSegments } from './wordSegments.js';
 // keys (``cp[`exec`]``), and indirect eval (`(0, eval)(c)`,
 // `globalThis.eval(c)`).
 //
+// Parsing (ROADMAP.md, 0.7.0): acorn, with @sveltejs/acorn-typescript for
+// TypeScript and JSX, producing an ESTree AST. Both are small, MIT, and
+// dependency-free; they replaced the 24 MB `typescript` runtime
+// dependency. Unlike TypeScript's parser, acorn rejects a file with a
+// syntax error instead of recovering, so a file that parses under no mode
+// is reported to the caller (onParseError) and shows up as skipped.
+//
 // Known remaining gaps (documented, not solved — see DECISIONS.md):
 // aliasing more than a few levels deep, a function reference passed
 // across files/modules, and a *parameter* shadowing a bare-global name
 // (`fetch`/`eval`) are still invisible. Locally declared names do shadow
 // globals, but scope is flat: this is static, single-file analysis, not
 // real data-flow/points-to analysis or scope resolution.
+
+// ---------------------------------------------------------------------------
+// Parsing and a loosely typed ESTree view
+// ---------------------------------------------------------------------------
+
+/** An ESTree node, as acorn and its TypeScript plugin produce it. */
+interface AstNode {
+  readonly type: string;
+  readonly start: number;
+  readonly loc?: { readonly start: { readonly line: number } } | null;
+  readonly [key: string]: unknown;
+}
+
+const PARSE_OPTIONS = {
+  ecmaVersion: 'latest',
+  locations: true,
+  allowHashBang: true,
+  allowReturnOutsideFunction: true,
+  allowAwaitOutsideFunction: true,
+  allowImportExportEverywhere: true,
+  allowSuperOutsideMethod: true,
+  allowReserved: true,
+} as const satisfies Omit<Options, 'sourceType'>;
+
+const JS_PARSER = Parser;
+const TS_PARSER = Parser.extend(tsPlugin());
+const TSX_PARSER = Parser.extend(tsPlugin({ jsx: true }));
+
+/** Parsers to try for a file, in order: a .js file with JSX falls through to the JSX-aware one. */
+function parsersFor(extension: string): ReadonlyArray<typeof Parser> {
+  switch (extension) {
+    case '.ts':
+    case '.mts':
+    case '.cts':
+      return [TS_PARSER];
+    case '.tsx':
+    case '.jsx':
+      return [TSX_PARSER];
+    default:
+      return [JS_PARSER, TSX_PARSER];
+  }
+}
+
+/** The file's AST, or null when it parses under no parser and no source type. */
+function parseSource(filename: string, source: string): AstNode | null {
+  for (const parser of parsersFor(getExtension(filename))) {
+    for (const sourceType of ['module', 'script'] as const) {
+      try {
+        return asNode(parser.parse(source, { ...PARSE_OPTIONS, sourceType }));
+      } catch {
+        // Try the next mode.
+      }
+    }
+  }
+  return null;
+}
+
+function asNode(value: unknown): AstNode | null {
+  return typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { type?: unknown }).type === 'string'
+    ? (value as AstNode)
+    : null;
+}
+
+function prop(node: AstNode, key: string): AstNode | null {
+  return asNode(node[key]);
+}
+
+/** An array property; a hole (`[a, , b]`) is null. */
+function list(node: AstNode, key: string): Array<AstNode | null> {
+  const value = node[key];
+  return Array.isArray(value) ? value.map(asNode) : [];
+}
+
+function nodes(node: AstNode, key: string): AstNode[] {
+  return list(node, key).filter((n): n is AstNode => n !== null);
+}
+
+function identifierName(node: AstNode | null): string | null {
+  return node?.type === 'Identifier' && typeof node['name'] === 'string' ? node['name'] : null;
+}
+
+/** A string literal or a template literal with no substitutions. */
+function stringValue(node: AstNode | null): string | null {
+  if (node === null) {
+    return null;
+  }
+  if (node.type === 'Literal' && typeof node['value'] === 'string') {
+    return node['value'];
+  }
+  if (node.type === 'TemplateLiteral' && nodes(node, 'expressions').length === 0) {
+    return templateText(nodes(node, 'quasis')[0]);
+  }
+  return null;
+}
+
+function templateText(quasi: AstNode | undefined): string {
+  const value = quasi?.['value'] as { cooked?: string | null; raw?: string } | undefined;
+  return value?.cooked ?? value?.raw ?? '';
+}
+
+function lineOf(node: AstNode): number {
+  return node.loc?.start.line ?? 1;
+}
+
+/** Child nodes in source order. */
+function childNodes(node: AstNode): AstNode[] {
+  const children: AstNode[] = [];
+  for (const key of Object.keys(node)) {
+    if (key === 'loc' || key === 'type' || key === 'start' || key === 'end' || key === 'range') {
+      continue;
+    }
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const child = asNode(item);
+        if (child !== null) {
+          children.push(child);
+        }
+      }
+    } else {
+      const child = asNode(value);
+      if (child !== null) {
+        children.push(child);
+      }
+    }
+  }
+  return children.sort((a, b) => a.start - b.start);
+}
+
+/** Visits every node depth-first, in source order, with its parent. */
+function walk(root: AstNode, visit: (node: AstNode, parent: AstNode | null) => void): void {
+  const stack: Array<[AstNode, AstNode | null]> = [[root, null]];
+  while (stack.length > 0) {
+    const [node, parent] = stack.pop() as [AstNode, AstNode | null];
+    visit(node, parent);
+    const children = childNodes(node);
+    for (let i = children.length - 1; i >= 0; i--) {
+      stack.push([children[i] as AstNode, node]);
+    }
+  }
+}
 
 export interface DetectedCapabilities {
   shellExec: boolean;
@@ -237,62 +388,54 @@ interface CallTarget {
   path: readonly string[];
 }
 
+function emptyCapabilities(): DetectedCapabilities {
+  return { ...EMPTY_CAPABILITIES, destructiveKeywords: [], evidence: [] };
+}
+
 /**
  * Parses one skill source file and detects its capabilities. Never
- * throws — the TypeScript parser is resilient to malformed input (it
- * produces best-effort/partial nodes rather than throwing), so a
- * genuinely unparseable file just yields no detected capabilities rather
- * than failing the whole scan.
+ * throws. A file that doesn't parse yields no capabilities and calls
+ * `onParseError`, so the caller can report it as skipped rather than let
+ * it pass as clean.
  */
 export function detectCapabilities(
   filename: string,
   source: string,
   /** The path recorded in evidence, when `filename` is only a parser hint (an extensionless script parsed as `.js`). */
   evidenceFile: string = filename,
+  onParseError?: () => void,
 ): DetectedCapabilities {
-  let sourceFile: ts.SourceFile;
-  try {
-    sourceFile = ts.createSourceFile(
-      filename,
-      source,
-      ts.ScriptTarget.Latest,
-      true,
-      scriptKindFor(getExtension(filename)),
-    );
-  } catch {
-    return EMPTY_CAPABILITIES;
+  const root = parseSource(filename, source);
+  if (root === null) {
+    onParseError?.();
+    return emptyCapabilities();
   }
 
-  const declared = collectDeclaredNames(sourceFile);
+  const declared = collectDeclaredNames(root);
   const bindings = new Map<string, Binding>();
   const evalAliases = new Set<string>();
-  collectBindings(sourceFile, bindings, declared, evalAliases);
-  const scopedPaths = new ScopedPathResolver(
-    sourceFile,
-    bindings,
-    collectModuleDirAliases(sourceFile),
-  );
+  collectBindings(root, bindings, declared, evalAliases);
+  const scopedPaths = new ScopedPathResolver(root, bindings, collectModuleDirAliases(root));
 
   const evidence: CapabilityEvidence[] = [];
   const destructiveKeywords = new Set<string>();
 
   const record = (
     capability: CapabilityEvidence['capability'],
-    node: ts.Node,
+    node: AstNode,
     api: string,
     scoped?: boolean,
   ): void => {
-    const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
     evidence.push({
       capability,
       file: evidenceFile,
-      line,
+      line: lineOf(node),
       api,
       ...(scoped === undefined ? {} : { scoped }),
     });
   };
 
-  const recordDestructive = (node: ts.Node, name: string): void => {
+  const recordDestructive = (node: AstNode, name: string): void => {
     let matched = false;
     for (const segment of splitWordSegments(name)) {
       if (DESTRUCTIVE_KEYWORDS.has(segment)) {
@@ -306,9 +449,9 @@ export function detectCapabilities(
   };
 
   const recordTarget = (
-    node: ts.Node,
+    node: AstNode,
     target: CallTarget | null,
-    args: readonly ts.Expression[],
+    args: ReadonlyArray<AstNode | null>,
   ): void => {
     if (target === null) {
       return;
@@ -332,61 +475,64 @@ export function detectCapabilities(
     }
   };
 
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node)) {
-      const callee = node.expression;
+  walk(root, (node, parent) => {
+    if (node.type === 'CallExpression') {
+      const callee = prop(node, 'callee');
+      const args = list(node, 'arguments');
+      if (callee === null) {
+        return;
+      }
+      const calleeIdentifier = identifierName(callee);
 
       if (
-        ts.isIdentifier(callee) &&
-        NETWORK_GLOBAL_CALLS.has(callee.text) &&
-        !declared.has(callee.text)
+        calleeIdentifier !== null &&
+        NETWORK_GLOBAL_CALLS.has(calleeIdentifier) &&
+        !declared.has(calleeIdentifier)
       ) {
-        record('networkAccess', node, callee.text);
+        record('networkAccess', node, calleeIdentifier);
       }
 
       // globalThis.fetch(url)
       const globalMember = getMemberAccess(callee);
+      const globalObject = globalMember === null ? null : identifierName(globalMember.object);
       if (
         globalMember !== null &&
-        ts.isIdentifier(globalMember.object) &&
-        GLOBAL_OBJECT_NAMES.has(globalMember.object.text) &&
-        !declared.has(globalMember.object.text) &&
+        globalObject !== null &&
+        GLOBAL_OBJECT_NAMES.has(globalObject) &&
+        !declared.has(globalObject) &&
         NETWORK_GLOBAL_CALLS.has(globalMember.name)
       ) {
-        record('networkAccess', node, `${globalMember.object.text}.${globalMember.name}`);
+        record('networkAccess', node, `${globalObject}.${globalMember.name}`);
       }
 
       if (isEvalReference(callee, declared, evalAliases)) {
         record('dynamicEval', node, describeExpression(callee));
       }
 
-      // require(<non-literal>) / import(<non-literal>): the module that
-      // runs can't be known statically, which is how loaders hide payloads.
-      if (isDynamicModuleLoad(node, declared)) {
-        record(
-          'dynamicEval',
-          node,
-          callee.kind === ts.SyntaxKind.ImportKeyword ? 'import(<dynamic>)' : 'require(<dynamic>)',
-        );
+      // require(<non-literal>): the module that runs can't be known
+      // statically, which is how loaders hide payloads.
+      if (isDynamicRequire(callee, args[0], declared)) {
+        record('dynamicEval', node, 'require(<dynamic>)');
       }
 
       // setTimeout('code', ms) / setInterval(`code`, ms).
+      const firstArg = args[0] ?? null;
       if (
-        ts.isIdentifier(callee) &&
-        STRING_EVAL_TIMERS.has(callee.text) &&
-        !declared.has(callee.text) &&
-        node.arguments[0] !== undefined &&
-        isStringExpression(node.arguments[0])
+        calleeIdentifier !== null &&
+        STRING_EVAL_TIMERS.has(calleeIdentifier) &&
+        !declared.has(calleeIdentifier) &&
+        firstArg !== null &&
+        isStringExpression(firstArg)
       ) {
-        record('dynamicEval', node, `${callee.text}(<string>)`);
+        record('dynamicEval', node, `${calleeIdentifier}(<string>)`);
       }
 
       // module._compile(source, filename)
       if (
-        ts.isPropertyAccessExpression(callee) &&
-        callee.name.text === '_compile' &&
-        ts.isIdentifier(callee.expression) &&
-        callee.expression.text === 'module' &&
+        callee.type === 'MemberExpression' &&
+        callee['computed'] !== true &&
+        identifierName(prop(callee, 'property')) === '_compile' &&
+        identifierName(prop(callee, 'object')) === 'module' &&
         !declared.has('module')
       ) {
         record('dynamicEval', node, 'module._compile');
@@ -397,7 +543,7 @@ export function detectCapabilities(
         record('shellExec', node, describeExpression(callee));
       }
 
-      recordTarget(node, resolveCallTarget(callee, bindings), node.arguments);
+      recordTarget(node, resolveCallTarget(callee, bindings), args);
 
       const calleeName = getCalleeSimpleName(callee);
       if (calleeName !== null && !isGenericMemberVerbCall(callee, calleeName)) {
@@ -405,40 +551,46 @@ export function detectCapabilities(
       }
     }
 
+    // import(<non-literal>)
+    if (node.type === 'ImportExpression' && stringValue(prop(node, 'source')) === null) {
+      record('dynamicEval', node, 'import(<dynamic>)');
+    }
+
     // zx/execa tagged templates: $`rm -rf ${dir}`.
-    if (ts.isTaggedTemplateExpression(node)) {
-      recordTarget(node, resolveCallTarget(node.tag, bindings), []);
-    }
-
-    if (ts.isNewExpression(node)) {
-      const ctor = node.expression;
-      if (isEvalReference(ctor, declared, evalAliases)) {
-        record('dynamicEval', node, `new ${describeExpression(ctor)}`);
-      }
-      if (
-        ts.isIdentifier(ctor) &&
-        NETWORK_GLOBAL_CONSTRUCTORS.has(ctor.text) &&
-        !declared.has(ctor.text)
-      ) {
-        record('networkAccess', node, `new ${ctor.text}`);
-      }
-      // new Deno.Command('sh', ...) (Deno runtime global).
-      if (isRuntimeGlobalMember(ctor, 'Deno', ['Command'], declared)) {
-        record('shellExec', node, 'new Deno.Command');
-      }
-      recordTarget(node, resolveCallTarget(ctor, bindings), node.arguments ?? []);
-    }
-
-    if (isNamedFunctionLike(node)) {
-      const name = getFunctionLikeDeclaredName(node);
-      if (name !== null) {
-        recordDestructive(node, name);
+    if (node.type === 'TaggedTemplateExpression') {
+      const tag = prop(node, 'tag');
+      if (tag !== null) {
+        recordTarget(node, resolveCallTarget(tag, bindings), []);
       }
     }
 
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
+    if (node.type === 'NewExpression') {
+      const ctor = prop(node, 'callee');
+      if (ctor !== null) {
+        if (isEvalReference(ctor, declared, evalAliases)) {
+          record('dynamicEval', node, `new ${describeExpression(ctor)}`);
+        }
+        const ctorName = identifierName(ctor);
+        if (
+          ctorName !== null &&
+          NETWORK_GLOBAL_CONSTRUCTORS.has(ctorName) &&
+          !declared.has(ctorName)
+        ) {
+          record('networkAccess', node, `new ${ctorName}`);
+        }
+        // new Deno.Command('sh', ...) (Deno runtime global).
+        if (isRuntimeGlobalMember(ctor, 'Deno', ['Command'], declared)) {
+          record('shellExec', node, 'new Deno.Command');
+        }
+        recordTarget(node, resolveCallTarget(ctor, bindings), list(node, 'arguments'));
+      }
+    }
+
+    const name = getFunctionLikeDeclaredName(node, parent);
+    if (name !== null) {
+      recordDestructive(node, name);
+    }
+  });
 
   const has = (capability: CapabilityEvidence['capability']): boolean =>
     evidence.some((e) => e.capability === capability);
@@ -453,7 +605,7 @@ export function detectCapabilities(
     networkAccess: has('networkAccess'),
     destructiveKeywords: [...destructiveKeywords].sort(),
     dynamicEval: has('dynamicEval'),
-    dataFlowToShellExec: detectDataFlowToShellExec(sourceFile, bindings),
+    dataFlowToShellExec: detectDataFlowToShellExec(root, bindings),
     evidence,
   };
 }
@@ -492,6 +644,21 @@ export function mergeCapabilities(results: readonly DetectedCapabilities[]): Det
   };
 }
 
+/** Every `const name = <init>` with a plain identifier name. */
+function identifierDeclarations(root: AstNode): Array<{ name: string; initializer: AstNode }> {
+  const declarations: Array<{ name: string; initializer: AstNode }> = [];
+  walk(root, (node) => {
+    if (node.type === 'VariableDeclarator') {
+      const name = identifierName(prop(node, 'id'));
+      const initializer = prop(node, 'init');
+      if (name !== null && initializer !== null) {
+        declarations.push({ name, initializer });
+      }
+    }
+  });
+  return declarations;
+}
+
 /**
  * Decides whether a path expression is confined to a fixed place
  * (PROPOSED_FIXES.md 2.6): the module's own directory (`__dirname`,
@@ -505,18 +672,11 @@ class ScopedPathResolver {
   private readonly scopedVariables = new Set<string>();
 
   constructor(
-    root: ts.SourceFile,
+    root: AstNode,
     private readonly bindings: ReadonlyMap<string, Binding>,
     private readonly moduleDirAliases: ReadonlySet<string>,
   ) {
-    const declarations: Array<{ name: string; initializer: ts.Expression }> = [];
-    const visit = (node: ts.Node): void => {
-      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-        declarations.push({ name: node.name.text, initializer: node.initializer });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(root);
+    const declarations = identifierDeclarations(root);
     for (let pass = 0; pass < 5; pass++) {
       let changed = false;
       for (const { name, initializer } of declarations) {
@@ -531,42 +691,51 @@ class ScopedPathResolver {
     }
   }
 
-  isScoped(expr: ts.Expression): boolean {
-    const inner = unwrapParentheses(expr);
-    if (ts.isAwaitExpression(inner)) {
-      return this.isScoped(inner.expression);
+  isScoped(expr: AstNode | null): boolean {
+    if (expr === null) {
+      return false;
     }
-    if (ts.isIdentifier(inner)) {
+    const inner = unwrapParentheses(expr);
+    if (inner.type === 'AwaitExpression') {
+      return this.isScoped(prop(inner, 'argument'));
+    }
+    const name = identifierName(inner);
+    if (name !== null) {
       return (
-        inner.text === '__dirname' ||
-        this.moduleDirAliases.has(inner.text) ||
-        this.scopedVariables.has(inner.text)
+        name === '__dirname' || this.moduleDirAliases.has(name) || this.scopedVariables.has(name)
       );
     }
-    if (ts.isStringLiteralLike(inner)) {
-      return isFixedNonRootPath(inner.text);
+    const text = stringValue(inner);
+    if (text !== null) {
+      return isFixedNonRootPath(text);
     }
-    if (ts.isArrayLiteralExpression(inner)) {
-      return inner.elements.length > 0 && inner.elements.every((e) => this.isScoped(e));
+    if (inner.type === 'ArrayExpression') {
+      const elements = list(inner, 'elements');
+      return elements.length > 0 && elements.every((e) => this.isScoped(e));
     }
-    if (ts.isTemplateExpression(inner)) {
+    if (inner.type === 'TemplateLiteral') {
       // `${__dirname}/out/${name}`: scoped when the leading part is.
-      const first = inner.templateSpans[0];
-      return inner.head.text === '' && first !== undefined && this.isScoped(first.expression);
+      const first = nodes(inner, 'expressions')[0];
+      return (
+        templateText(nodes(inner, 'quasis')[0]) === '' &&
+        first !== undefined &&
+        this.isScoped(first)
+      );
     }
-    if (ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-      return this.isScoped(inner.left);
+    if (inner.type === 'BinaryExpression' && inner['operator'] === '+') {
+      return this.isScoped(prop(inner, 'left'));
     }
-    if (ts.isCallExpression(inner)) {
-      const target = resolveCallTarget(inner.expression, this.bindings);
+    if (inner.type === 'CallExpression') {
+      const callee = prop(inner, 'callee');
+      const target = callee === null ? null : resolveCallTarget(callee, this.bindings);
       if (
         target !== null &&
         PATH_MODULES.has(target.module) &&
         PATH_SCOPING_FUNCTIONS.has(target.functionName)
       ) {
-        const first = inner.arguments[0];
+        const first = list(inner, 'arguments')[0] ?? null;
         return (
-          first !== undefined &&
+          first !== null &&
           (this.isScoped(first) || isModuleDirArgument(first, this.moduleDirAliases))
         );
       }
@@ -587,13 +756,15 @@ function describeTarget(target: CallTarget): string {
 }
 
 /** A short name for a callee (`globalThis.eval`, `(0, eval)`), never a source snippet. */
-function describeExpression(expr: ts.Expression): string {
+function describeExpression(expr: AstNode): string {
   const inner = unwrapParentheses(expr);
-  if (ts.isIdentifier(inner)) {
-    return inner.text;
+  const name = identifierName(inner);
+  if (name !== null) {
+    return name;
   }
-  if (ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.CommaToken) {
-    return `(0, ${describeExpression(inner.right)})`;
+  if (inner.type === 'SequenceExpression') {
+    const last = nodes(inner, 'expressions').at(-1);
+    return last === undefined ? '<expression>' : `(0, ${describeExpression(last)})`;
   }
   const member = getMemberAccess(inner);
   if (member !== null) {
@@ -615,60 +786,62 @@ function isFsWriteTarget(target: CallTarget): boolean {
 
 /** `eval`/`Function` reached directly, through a global object, via `(0, eval)`, or through a local alias. */
 function isEvalReference(
-  expr: ts.Expression,
+  expr: AstNode,
   declared: ReadonlySet<string>,
   evalAliases: ReadonlySet<string>,
 ): boolean {
   const inner = unwrapParentheses(expr);
-  if (ts.isIdentifier(inner)) {
-    return (
-      (DYNAMIC_EVAL_GLOBAL_NAMES.has(inner.text) && !declared.has(inner.text)) ||
-      evalAliases.has(inner.text)
-    );
+  const name = identifierName(inner);
+  if (name !== null) {
+    return (DYNAMIC_EVAL_GLOBAL_NAMES.has(name) && !declared.has(name)) || evalAliases.has(name);
   }
   // (0, eval)(c): the comma operator yields eval without a direct-eval call.
-  if (ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.CommaToken) {
-    return isEvalReference(inner.right, declared, evalAliases);
+  if (inner.type === 'SequenceExpression') {
+    const last = nodes(inner, 'expressions').at(-1);
+    return last !== undefined && isEvalReference(last, declared, evalAliases);
   }
   const member = getMemberAccess(inner);
+  const object = member === null ? null : identifierName(member.object);
   if (
     member !== null &&
-    ts.isIdentifier(member.object) &&
-    GLOBAL_OBJECT_NAMES.has(member.object.text) &&
-    !declared.has(member.object.text)
+    object !== null &&
+    GLOBAL_OBJECT_NAMES.has(object) &&
+    !declared.has(object)
   ) {
     return DYNAMIC_EVAL_GLOBAL_NAMES.has(member.name);
   }
   return false;
 }
 
-function isDynamicModuleLoad(call: ts.CallExpression, declared: ReadonlySet<string>): boolean {
-  const arg = call.arguments[0];
-  if (arg === undefined || ts.isStringLiteralLike(arg)) {
-    return false;
-  }
-  if (call.expression.kind === ts.SyntaxKind.ImportKeyword) {
-    return true;
-  }
+function isDynamicRequire(
+  callee: AstNode,
+  firstArg: AstNode | null | undefined,
+  declared: ReadonlySet<string>,
+): boolean {
   return (
-    ts.isIdentifier(call.expression) &&
-    call.expression.text === 'require' &&
+    firstArg !== undefined &&
+    firstArg !== null &&
+    stringValue(firstArg) === null &&
+    identifierName(callee) === 'require' &&
     !declared.has('require')
   );
 }
 
-function isStringExpression(expr: ts.Expression): boolean {
+function isStringExpression(expr: AstNode | null): boolean {
+  if (expr === null) {
+    return false;
+  }
   return (
-    ts.isStringLiteralLike(expr) ||
-    ts.isTemplateExpression(expr) ||
-    (ts.isBinaryExpression(expr) &&
-      expr.operatorToken.kind === ts.SyntaxKind.PlusToken &&
-      (isStringExpression(expr.left) || isStringExpression(expr.right)))
+    stringValue(expr) !== null ||
+    expr.type === 'TemplateLiteral' ||
+    (expr.type === 'BinaryExpression' &&
+      expr['operator'] === '+' &&
+      (isStringExpression(prop(expr, 'left')) || isStringExpression(prop(expr, 'right'))))
   );
 }
 
 function isRuntimeGlobalMember(
-  expr: ts.Expression,
+  expr: AstNode,
   globalName: string,
   members: readonly string[],
   declared: ReadonlySet<string>,
@@ -676,8 +849,7 @@ function isRuntimeGlobalMember(
   const member = getMemberAccess(expr);
   return (
     member !== null &&
-    ts.isIdentifier(member.object) &&
-    member.object.text === globalName &&
+    identifierName(member.object) === globalName &&
     !declared.has(globalName) &&
     members.includes(member.name)
   );
@@ -698,39 +870,35 @@ function isRuntimeGlobalMember(
  * (a branch that never actually executes) aren't modeled — this raises
  * confidence over a pure shape-match, it doesn't prove exploitability.
  */
-function detectDataFlowToShellExec(
-  sourceFile: ts.SourceFile,
-  bindings: ReadonlyMap<string, Binding>,
-): boolean {
-  const declarations: Array<{ name: string; initializer: ts.Expression }> = [];
-  const shellExecCalls: ts.CallExpression[] = [];
-
-  const collect = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      declarations.push({ name: node.name.text, initializer: unwrapAwait(node.initializer) });
-    }
-    if (ts.isCallExpression(node)) {
-      const target = resolveCallTarget(node.expression, bindings);
+function detectDataFlowToShellExec(root: AstNode, bindings: ReadonlyMap<string, Binding>): boolean {
+  const declarations = identifierDeclarations(root).map(({ name, initializer }) => ({
+    name,
+    initializer: unwrapAwait(initializer),
+  }));
+  const shellExecCalls: AstNode[] = [];
+  walk(root, (node) => {
+    if (node.type === 'CallExpression') {
+      const callee = prop(node, 'callee');
+      const target = callee === null ? null : resolveCallTarget(callee, bindings);
       if (target !== null && isShellTarget(target)) {
         shellExecCalls.push(node);
       }
     }
-    ts.forEachChild(node, collect);
-  };
-  collect(sourceFile);
+  });
 
-  const isTaintSourceCall = (expr: ts.Expression): boolean => {
-    if (!ts.isCallExpression(expr)) {
+  const isTaintSourceCall = (expr: AstNode): boolean => {
+    if (expr.type !== 'CallExpression') {
       return false;
     }
-    if (
-      ts.isIdentifier(expr.expression) &&
-      NETWORK_GLOBAL_CALLS.has(expr.expression.text) &&
-      !bindings.has(expr.expression.text)
-    ) {
+    const callee = prop(expr, 'callee');
+    if (callee === null) {
+      return false;
+    }
+    const calleeName = identifierName(callee);
+    if (calleeName !== null && NETWORK_GLOBAL_CALLS.has(calleeName) && !bindings.has(calleeName)) {
       return true;
     }
-    const target = resolveCallTarget(expr.expression, bindings);
+    const target = resolveCallTarget(callee, bindings);
     if (target === null) {
       return false;
     }
@@ -759,55 +927,53 @@ function detectDataFlowToShellExec(
   }
 
   return shellExecCalls.some((call) =>
-    call.arguments.some((arg) => expressionReferencesTainted(arg, tainted)),
+    list(call, 'arguments').some((arg) => expressionReferencesTainted(arg, tainted)),
   );
 }
 
-function expressionReferencesTainted(expr: ts.Expression, tainted: Set<string>): boolean {
-  if (ts.isIdentifier(expr)) {
-    return tainted.has(expr.text);
+function expressionReferencesTainted(expr: AstNode | null, tainted: Set<string>): boolean {
+  if (expr === null) {
+    return false;
   }
-  if (ts.isCallExpression(expr)) {
-    if (expressionReferencesTainted(expr.expression, tainted)) {
-      return true;
-    }
-    return expr.arguments.some((arg) => expressionReferencesTainted(arg, tainted));
+  const name = identifierName(expr);
+  if (name !== null) {
+    return tainted.has(name);
   }
-  if (ts.isPropertyAccessExpression(expr)) {
-    return expressionReferencesTainted(expr.expression, tainted);
-  }
-  if (ts.isTemplateExpression(expr)) {
-    return expr.templateSpans.some((span) => expressionReferencesTainted(span.expression, tainted));
-  }
-  if (ts.isBinaryExpression(expr)) {
-    return (
-      expressionReferencesTainted(expr.left, tainted) ||
-      expressionReferencesTainted(expr.right, tainted)
-    );
-  }
-  if (ts.isParenthesizedExpression(expr) || ts.isAwaitExpression(expr)) {
-    return expressionReferencesTainted(expr.expression, tainted);
-  }
-  return false;
-}
-
-function unwrapAwait(expr: ts.Expression): ts.Expression {
-  return ts.isAwaitExpression(expr) ? expr.expression : expr;
-}
-
-function scriptKindFor(extension: string): ts.ScriptKind {
-  switch (extension) {
-    case '.ts':
-    case '.mts':
-    case '.cts':
-      return ts.ScriptKind.TS;
-    case '.tsx':
-      return ts.ScriptKind.TSX;
-    case '.jsx':
-      return ts.ScriptKind.JSX;
+  switch (expr.type) {
+    case 'CallExpression':
+      return (
+        expressionReferencesTainted(prop(expr, 'callee'), tainted) ||
+        list(expr, 'arguments').some((arg) => expressionReferencesTainted(arg, tainted))
+      );
+    case 'MemberExpression':
+      // `res.text()`, not `obj[key]`: same reach as before the port.
+      return (
+        expr['computed'] !== true && expressionReferencesTainted(prop(expr, 'object'), tainted)
+      );
+    case 'TemplateLiteral':
+      return nodes(expr, 'expressions').some((e) => expressionReferencesTainted(e, tainted));
+    // TypeScript's BinaryExpression covered all of these (`+`, `||`, `??`, `=`, `,`).
+    case 'BinaryExpression':
+    case 'LogicalExpression':
+    case 'AssignmentExpression':
+      return (
+        expressionReferencesTainted(prop(expr, 'left'), tainted) ||
+        expressionReferencesTainted(prop(expr, 'right'), tainted)
+      );
+    case 'SequenceExpression':
+      return nodes(expr, 'expressions').some((e) => expressionReferencesTainted(e, tainted));
+    case 'AwaitExpression':
+      return expressionReferencesTainted(prop(expr, 'argument'), tainted);
+    case 'ParenthesizedExpression':
+    case 'ChainExpression':
+      return expressionReferencesTainted(prop(expr, 'expression'), tainted);
     default:
-      return ts.ScriptKind.JS;
+      return false;
   }
+}
+
+function unwrapAwait(expr: AstNode): AstNode {
+  return expr.type === 'AwaitExpression' ? (prop(expr, 'argument') ?? expr) : expr;
 }
 
 function getExtension(filename: string): string {
@@ -823,51 +989,39 @@ function getExtension(filename: string): string {
  * one of those. The ESM forms used to be missed, so an ESM skill scoped
  * to its own directory was flagged as unscoped (PROPOSED_FIXES.md 2.6).
  */
-function isModuleDirArgument(
-  arg: ts.Expression | undefined,
-  aliases: ReadonlySet<string>,
-): boolean {
-  if (arg === undefined) {
-    return false;
-  }
-  if (ts.isIdentifier(arg)) {
-    return arg.text === '__dirname' || aliases.has(arg.text);
+function isModuleDirArgument(arg: AstNode, aliases: ReadonlySet<string>): boolean {
+  const name = identifierName(arg);
+  if (name !== null) {
+    return name === '__dirname' || aliases.has(name);
   }
   return referencesImportMetaLocation(arg);
 }
 
 /** Variables initialized from the module's own location (`const here = path.dirname(fileURLToPath(import.meta.url))`). */
-function collectModuleDirAliases(root: ts.Node): Set<string> {
-  const aliases = new Set<string>();
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer !== undefined &&
-      referencesImportMetaLocation(node.initializer)
-    ) {
-      aliases.add(node.name.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(root);
-  return aliases;
+function collectModuleDirAliases(root: AstNode): Set<string> {
+  return new Set(
+    identifierDeclarations(root)
+      .filter(({ initializer }) => referencesImportMetaLocation(initializer))
+      .map(({ name }) => name),
+  );
 }
 
 const IMPORT_META_LOCATION_PROPERTIES = new Set(['url', 'dirname', 'filename']);
 
-function referencesImportMetaLocation(node: ts.Node): boolean {
-  if (
-    ts.isPropertyAccessExpression(node) &&
-    ts.isMetaProperty(node.expression) &&
-    node.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
-    IMPORT_META_LOCATION_PROPERTIES.has(node.name.text)
-  ) {
-    return true;
+function referencesImportMetaLocation(node: AstNode): boolean {
+  if (node.type === 'MemberExpression' && node['computed'] !== true) {
+    const object = prop(node, 'object');
+    const property = identifierName(prop(node, 'property'));
+    if (
+      object?.type === 'MetaProperty' &&
+      identifierName(prop(object, 'meta')) === 'import' &&
+      property !== null &&
+      IMPORT_META_LOCATION_PROPERTIES.has(property)
+    ) {
+      return true;
+    }
   }
-  return (
-    ts.forEachChild(node, (child) => referencesImportMetaLocation(child) || undefined) ?? false
-  );
+  return childNodes(node).some(referencesImportMetaLocation);
 }
 
 /**
@@ -878,71 +1032,105 @@ function referencesImportMetaLocation(node: ts.Node): boolean {
  * parameters aren't included, so a parameter named `fetch` doesn't hide
  * every global `fetch` call in the file.
  */
-function collectDeclaredNames(root: ts.Node): Set<string> {
+function collectDeclaredNames(root: AstNode): Set<string> {
   const names = new Set<string>();
-  const addBindingName = (name: ts.BindingName): void => {
-    if (ts.isIdentifier(name)) {
-      names.add(name.text);
+  const addPatternNames = (pattern: AstNode | null): void => {
+    if (pattern === null) {
       return;
     }
-    for (const element of name.elements) {
-      if (!ts.isOmittedExpression(element)) {
-        addBindingName(element.name);
-      }
+    const name = identifierName(pattern);
+    if (name !== null) {
+      names.add(name);
+      return;
+    }
+    switch (pattern.type) {
+      case 'ObjectPattern':
+        for (const property of nodes(pattern, 'properties')) {
+          addPatternNames(
+            property.type === 'RestElement' ? prop(property, 'argument') : prop(property, 'value'),
+          );
+        }
+        return;
+      case 'ArrayPattern':
+        for (const element of list(pattern, 'elements')) {
+          addPatternNames(element);
+        }
+        return;
+      case 'RestElement':
+        addPatternNames(prop(pattern, 'argument'));
+        return;
+      case 'AssignmentPattern':
+        addPatternNames(prop(pattern, 'left'));
+        return;
     }
   };
-  const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node)) {
-      // `const fetch = globalThis.fetch` re-exposes the global; it doesn't shadow it.
-      if (!(ts.isIdentifier(node.name) && isSameGlobalAlias(node.name.text, node.initializer))) {
-        addBindingName(node.name);
+  walk(root, (node) => {
+    switch (node.type) {
+      case 'VariableDeclarator': {
+        const id = prop(node, 'id');
+        const idName = identifierName(id);
+        // `const fetch = globalThis.fetch` re-exposes the global; it doesn't shadow it.
+        if (!(idName !== null && isSameGlobalAlias(idName, prop(node, 'init')))) {
+          addPatternNames(id);
+        }
+        return;
       }
-    } else if (
-      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
-      node.name !== undefined
-    ) {
-      names.add(node.name.text);
-    } else if (ts.isImportClause(node) && node.name !== undefined) {
-      names.add(node.name.text);
-    } else if (ts.isNamespaceImport(node) || ts.isImportSpecifier(node)) {
-      names.add(node.name.text);
+      case 'FunctionDeclaration':
+      case 'TSDeclareFunction':
+      case 'ClassDeclaration': {
+        const name = identifierName(prop(node, 'id'));
+        if (name !== null) {
+          names.add(name);
+        }
+        return;
+      }
+      case 'ImportDefaultSpecifier':
+      case 'ImportNamespaceSpecifier':
+      case 'ImportSpecifier': {
+        const name = identifierName(prop(node, 'local'));
+        if (name !== null) {
+          names.add(name);
+        }
+        return;
+      }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(root);
+  });
   return names;
 }
 
-function isSameGlobalAlias(name: string, initializer: ts.Expression | undefined): boolean {
-  if (initializer === undefined) {
+function isSameGlobalAlias(name: string, initializer: AstNode | null): boolean {
+  if (initializer === null) {
     return false;
   }
   const member = getMemberAccess(unwrapParentheses(initializer));
+  const object = member === null ? null : identifierName(member.object);
   return (
-    member !== null &&
-    member.name === name &&
-    ts.isIdentifier(member.object) &&
-    GLOBAL_OBJECT_NAMES.has(member.object.text)
+    member !== null && member.name === name && object !== null && GLOBAL_OBJECT_NAMES.has(object)
   );
 }
 
 function collectBindings(
-  root: ts.Node,
+  root: AstNode,
   bindings: Map<string, Binding>,
   declared: ReadonlySet<string>,
   evalAliases: Set<string>,
 ): void {
-  const declarations: ts.VariableDeclaration[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-      collectImportBindings(node, normalizeModule(node.moduleSpecifier.text), bindings);
+  const declarations: Array<{ id: AstNode; init: AstNode }> = [];
+  walk(root, (node) => {
+    if (node.type === 'ImportDeclaration') {
+      const specifier = stringValue(prop(node, 'source'));
+      if (specifier !== null) {
+        collectImportBindings(node, normalizeModule(specifier), bindings);
+      }
     }
-    if (ts.isVariableDeclaration(node) && node.initializer) {
-      declarations.push(node);
+    if (node.type === 'VariableDeclarator') {
+      const id = prop(node, 'id');
+      const init = prop(node, 'init');
+      if (id !== null && init !== null) {
+        declarations.push({ id, init });
+      }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(root);
+  });
 
   // Variables bound to a module or a member of one: `require(...)`,
   // `require('fs').promises`, and aliases of an existing binding
@@ -951,24 +1139,22 @@ function collectBindings(
   for (let pass = 0; pass < 3; pass++) {
     let changed = false;
     for (const decl of declarations) {
-      const initializer = unwrapParentheses(decl.initializer ?? decl);
-      if (ts.isIdentifier(decl.name) && bindings.has(decl.name.text)) {
+      const initializer = unwrapParentheses(decl.init);
+      const name = identifierName(decl.id);
+      if (name !== null && bindings.has(name)) {
         continue;
       }
       if (
-        ts.isIdentifier(decl.name) &&
-        !evalAliases.has(decl.name.text) &&
-        ts.isExpression(initializer) &&
+        name !== null &&
+        !evalAliases.has(name) &&
         isEvalReference(initializer, declared, evalAliases)
       ) {
-        evalAliases.add(decl.name.text);
+        evalAliases.add(name);
         changed = true;
         continue;
       }
-      const resolved = ts.isExpression(initializer)
-        ? resolveModuleRef(initializer, bindings)
-        : null;
-      if (resolved !== null && addDeclarationBindings(decl.name, resolved, bindings)) {
+      const resolved = resolveModuleRef(initializer, bindings);
+      if (resolved !== null && addDeclarationBindings(decl.id, resolved, bindings)) {
         changed = true;
       }
     }
@@ -979,55 +1165,58 @@ function collectBindings(
 }
 
 function collectImportBindings(
-  node: ts.ImportDeclaration,
+  node: AstNode,
   module: string,
   bindings: Map<string, Binding>,
 ): void {
-  const clause = node.importClause;
-  if (!clause) {
-    return;
-  }
-  if (clause.name) {
-    // Default import — treated like a namespace binding (`import axios
-    // from 'axios'; axios(url)` is a real, common pattern).
-    bindings.set(clause.name.text, { module, path: [] });
-  }
-  const namedBindings = clause.namedBindings;
-  if (namedBindings && ts.isNamespaceImport(namedBindings)) {
-    bindings.set(namedBindings.name.text, { module, path: [] });
-  } else if (namedBindings && ts.isNamedImports(namedBindings)) {
-    for (const specifier of namedBindings.elements) {
-      const original = (specifier.propertyName ?? specifier.name).text;
+  for (const specifier of nodes(node, 'specifiers')) {
+    const local = identifierName(prop(specifier, 'local'));
+    if (local === null) {
+      continue;
+    }
+    if (
+      specifier.type === 'ImportDefaultSpecifier' ||
+      specifier.type === 'ImportNamespaceSpecifier'
+    ) {
+      // A default import is treated like a namespace binding (`import
+      // axios from 'axios'; axios(url)` is a real, common pattern).
+      bindings.set(local, { module, path: [] });
+    } else if (specifier.type === 'ImportSpecifier') {
+      const imported = prop(specifier, 'imported');
+      const original = identifierName(imported) ?? stringValue(imported) ?? local;
       // `import { default as x }` is the module itself.
-      bindings.set(specifier.name.text, { module, path: original === 'default' ? [] : [original] });
+      bindings.set(local, { module, path: original === 'default' ? [] : [original] });
     }
   }
 }
 
 /** Binds a declaration's name (or each destructured name) to `resolved`; returns whether anything was added. */
 function addDeclarationBindings(
-  name: ts.BindingName,
+  pattern: AstNode,
   resolved: Binding,
   bindings: Map<string, Binding>,
 ): boolean {
-  if (ts.isIdentifier(name)) {
-    bindings.set(name.text, resolved);
+  const name = identifierName(pattern);
+  if (name !== null) {
+    bindings.set(name, resolved);
     return true;
   }
   let added = false;
-  if (ts.isObjectBindingPattern(name)) {
-    for (const element of name.elements) {
-      if (!ts.isIdentifier(element.name) || bindings.has(element.name.text)) {
+  if (pattern.type === 'ObjectPattern') {
+    for (const property of nodes(pattern, 'properties')) {
+      if (property.type !== 'Property') {
         continue;
       }
-      const original =
-        element.propertyName && ts.isIdentifier(element.propertyName)
-          ? element.propertyName.text
-          : element.name.text;
-      bindings.set(element.name.text, {
-        module: resolved.module,
-        path: [...resolved.path, original],
-      });
+      let value = prop(property, 'value');
+      if (value?.type === 'AssignmentPattern') {
+        value = prop(value, 'left');
+      }
+      const local = identifierName(value);
+      if (local === null || bindings.has(local)) {
+        continue;
+      }
+      const key = property['computed'] === true ? null : identifierName(prop(property, 'key'));
+      bindings.set(local, { module: resolved.module, path: [...resolved.path, key ?? local] });
       added = true;
     }
   }
@@ -1039,13 +1228,11 @@ function addDeclarationBindings(
  * `require('x')`, a bound identifier, or a property/element access on
  * either (`cp.exec`, `cp['exec']`, ``cp[`exec`]``, `fs.promises.writeFile`).
  */
-function resolveModuleRef(
-  expr: ts.Expression,
-  bindings: ReadonlyMap<string, Binding>,
-): Binding | null {
+function resolveModuleRef(expr: AstNode, bindings: ReadonlyMap<string, Binding>): Binding | null {
   const inner = unwrapParentheses(expr);
-  if (ts.isIdentifier(inner)) {
-    return bindings.get(inner.text) ?? null;
+  const name = identifierName(inner);
+  if (name !== null) {
+    return bindings.get(name) ?? null;
   }
   const required = unwrapRequireCall(inner);
   if (required !== null) {
@@ -1060,42 +1247,49 @@ function resolveModuleRef(
 }
 
 /** `obj.name`, `obj['name']`, or ``obj[`name`]`` as `{object, name}`; null for computed keys. */
-function getMemberAccess(expr: ts.Expression): { object: ts.Expression; name: string } | null {
-  if (ts.isPropertyAccessExpression(expr)) {
-    return { object: expr.expression, name: expr.name.text };
+function getMemberAccess(expr: AstNode): { object: AstNode; name: string } | null {
+  if (expr.type !== 'MemberExpression') {
+    return null;
   }
-  if (ts.isElementAccessExpression(expr) && ts.isStringLiteralLike(expr.argumentExpression)) {
-    return { object: expr.expression, name: expr.argumentExpression.text };
+  const object = prop(expr, 'object');
+  const property = prop(expr, 'property');
+  if (object === null || property === null) {
+    return null;
   }
-  return null;
+  const name = expr['computed'] === true ? stringValue(property) : identifierName(property);
+  return name === null ? null : { object, name };
 }
 
-function unwrapParentheses<T extends ts.Node>(node: T): T | ts.Expression {
-  let current: ts.Node = node;
-  while (ts.isParenthesizedExpression(current)) {
-    current = current.expression;
+/** Strips grouping and optional-chain wrappers (`(x)`, `a?.b`), which don't change what an expression refers to. */
+function unwrapParentheses(node: AstNode): AstNode {
+  let current = node;
+  while (current.type === 'ParenthesizedExpression' || current.type === 'ChainExpression') {
+    const inner = prop(current, 'expression');
+    if (inner === null) {
+      break;
+    }
+    current = inner;
   }
-  return current as T | ts.Expression;
+  return current;
 }
 
 function normalizeModule(specifier: string): string {
   return specifier.startsWith('node:') ? specifier.slice('node:'.length) : specifier;
 }
 
-function unwrapRequireCall(expr: ts.Expression): string | null {
-  if (
-    !ts.isCallExpression(expr) ||
-    !ts.isIdentifier(expr.expression) ||
-    expr.expression.text !== 'require'
-  ) {
+function unwrapRequireCall(expr: AstNode): string | null {
+  if (expr.type !== 'CallExpression') {
     return null;
   }
-  const arg = expr.arguments[0];
-  return arg !== undefined && ts.isStringLiteralLike(arg) ? arg.text : null;
+  const callee = prop(expr, 'callee');
+  if (callee === null || identifierName(callee) !== 'require') {
+    return null;
+  }
+  return stringValue(list(expr, 'arguments')[0] ?? null);
 }
 
 function resolveCallTarget(
-  callee: ts.Expression,
+  callee: AstNode,
   bindings: ReadonlyMap<string, Binding>,
 ): CallTarget | null {
   const resolved = resolveModuleRef(callee, bindings);
@@ -1105,46 +1299,55 @@ function resolveCallTarget(
   return { module: resolved.module, functionName: resolved.path.at(-1) ?? '', path: resolved.path };
 }
 
-function getCalleeSimpleName(callee: ts.Expression): string | null {
-  if (ts.isIdentifier(callee)) {
-    return callee.text;
-  }
-  return getMemberAccess(callee)?.name ?? null;
+function getCalleeSimpleName(callee: AstNode): string | null {
+  return identifierName(callee) ?? getMemberAccess(callee)?.name ?? null;
 }
 
-function isGenericMemberVerbCall(callee: ts.Expression, calleeName: string): boolean {
-  const isMemberCall =
-    ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee);
-  return isMemberCall && GENERIC_MEMBER_VERBS.has(calleeName.toLowerCase());
+function isGenericMemberVerbCall(callee: AstNode, calleeName: string): boolean {
+  return callee.type === 'MemberExpression' && GENERIC_MEMBER_VERBS.has(calleeName.toLowerCase());
 }
 
-function isNamedFunctionLike(node: ts.Node): boolean {
-  return (
-    ts.isFunctionDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isFunctionExpression(node) ||
-    ts.isArrowFunction(node)
-  );
-}
-
-function getFunctionLikeDeclaredName(node: ts.Node): string | null {
-  if (ts.isFunctionDeclaration(node) && node.name) {
-    return node.name.text;
-  }
-  if (ts.isMethodDeclaration(node) && ts.isIdentifier(node.name)) {
-    return node.name.text;
-  }
-  if (ts.isFunctionExpression(node) && node.name) {
-    return node.name.text;
-  }
-  if (ts.isFunctionExpression(node) || ts.isArrowFunction(node)) {
-    const parent = node.parent as ts.Node | undefined;
-    if (parent && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
-      return parent.name.text;
+/**
+ * The declared name of a function-like node: a function declaration or
+ * named function expression, a class or object method, or a function
+ * assigned to a variable or an object property. Getters, setters, and
+ * constructors don't count.
+ */
+function getFunctionLikeDeclaredName(node: AstNode, parent: AstNode | null): string | null {
+  switch (node.type) {
+    case 'FunctionDeclaration':
+    case 'TSDeclareFunction':
+      return identifierName(prop(node, 'id'));
+    case 'MethodDefinition':
+    case 'TSAbstractMethodDefinition':
+      return node['kind'] === 'method' && node['computed'] !== true
+        ? identifierName(prop(node, 'key'))
+        : null;
+    case 'Property':
+      return node['method'] === true && node['computed'] !== true
+        ? identifierName(prop(node, 'key'))
+        : null;
+    case 'FunctionExpression':
+    case 'ArrowFunctionExpression': {
+      const ownName = identifierName(prop(node, 'id'));
+      if (ownName !== null) {
+        return ownName;
+      }
+      if (parent?.type === 'VariableDeclarator') {
+        return identifierName(prop(parent, 'id'));
+      }
+      if (
+        parent?.type === 'Property' &&
+        parent['kind'] === 'init' &&
+        parent['method'] !== true &&
+        parent['computed'] !== true &&
+        prop(parent, 'value') === node
+      ) {
+        return identifierName(prop(parent, 'key'));
+      }
+      return null;
     }
-    if (parent && ts.isPropertyAssignment(parent) && ts.isIdentifier(parent.name)) {
-      return parent.name.text;
-    }
+    default:
+      return null;
   }
-  return null;
 }
