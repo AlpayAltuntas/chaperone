@@ -169,6 +169,24 @@ function isFile(candidate: string): boolean {
   }
 }
 
+/**
+ * The user-level config to scan: the first that defines at least one
+ * server, so an empty Claude Desktop config doesn't hide the servers in
+ * Claude Code's `~/.claude.json`. When none defines any, the first that
+ * exists, which is then reported as defining no servers.
+ */
+export function pickUserMcpConfig(candidates: readonly string[]): string | null {
+  const existing = candidates.filter(isFile);
+  const withServers = existing.find((candidate) => {
+    try {
+      return collectServers(JSON.parse(readFileSync(candidate, 'utf8'))).length > 0;
+    } catch {
+      return false;
+    }
+  });
+  return withServers ?? existing[0] ?? null;
+}
+
 /** Discovers an MCP server config and normalizes it into the same AgentModel shape the default profile produces, so the existing check catalog runs against it unmodified. */
 export function discoverMcpAgent(options: DiscoveryOptions): DiscoveryResult {
   const inspected: InspectedEntry[] = [];
@@ -196,7 +214,7 @@ export function discoverMcpAgent(options: DiscoveryOptions): DiscoveryResult {
   }
   configPath ??= locateMcpConfigFile(targetRoot);
   if (configPath === null && options.targetPath === undefined) {
-    configPath = globalMcpConfigCandidates().find(isFile) ?? null;
+    configPath = pickUserMcpConfig(globalMcpConfigCandidates());
     if (configPath !== null) {
       targetRoot = path.dirname(configPath);
     }

@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { z } from 'zod';
-import { CheckCategorySchema, SeveritySchema } from '../model/types.js';
+import { CheckCategorySchema, ConfigDialectSchema, SeveritySchema } from '../model/types.js';
 import type { Check } from './types.js';
+import { VERSION } from '../version.js';
 
 // Plugin system (improvement_plan.md 3.13). Explicit trust boundary,
 // stated as plainly as the plan itself asks for: a plugin is arbitrary
@@ -34,16 +35,33 @@ const CheckShapeSchema = z.object({
   heuristic: z.string().min(1),
   remediation: z.string().min(1),
   severityNote: z.string().optional(),
+  apiVersion: z.number().int().positive().optional(),
+  appliesToProfiles: z.array(z.enum(['default', 'mcp', 'claude-code'])).optional(),
+  appliesToConfig: z.array(ConfigDialectSchema).optional(),
 });
 
-function isValidCheck(value: unknown): value is Check {
+/** The plugin API version this Chaperone implements (docs/STABILITY.md). */
+export const PLUGIN_API_VERSION = 1;
+
+/** Why `value` isn't a valid check (e.g. "appliesToConfig.0: ..."), or null when it is. */
+function checkProblem(value: unknown): string | null {
   if (typeof value !== 'object' || value === null) {
-    return false;
+    return null === value ? 'it is null' : `it is a ${typeof value}, not an object`;
   }
   if (typeof (value as { run?: unknown }).run !== 'function') {
-    return false;
+    return 'run is not a function';
   }
-  return CheckShapeSchema.safeParse(value).success;
+  const result = CheckShapeSchema.safeParse(value);
+  if (result.success) {
+    return null;
+  }
+  const issue = result.error.issues[0];
+  const field = issue?.path.join('.') ?? '';
+  return field === '' ? (issue?.message ?? 'invalid') : `${field}: ${issue?.message ?? 'invalid'}`;
+}
+
+function isValidCheck(value: unknown): value is Check {
+  return checkProblem(value) === null;
 }
 
 export interface LoadedPlugin {
@@ -89,8 +107,19 @@ export function loadPlugin(pluginPath: string): LoadedPlugin {
   const checks: Check[] = [];
   for (const candidate of candidates) {
     if (!isValidCheck(candidate)) {
+      const rawId: unknown =
+        typeof candidate === 'object' && candidate !== null
+          ? (candidate as { id?: unknown }).id
+          : undefined;
+      const id = typeof rawId === 'string' ? ` (check '${rawId}')` : '';
       throw new Error(
-        `plugin '${pluginPath}' does not export a valid Check (or Check[]) — expected an object (or array of objects) with id/title/severity/category/owasp/detects/heuristic/remediation and a run(model) function`,
+        `plugin '${pluginPath}' does not export a valid Check (or Check[])${id}: ${String(checkProblem(candidate))}. Expected an object (or array of objects) with id/title/severity/category/owasp/detects/heuristic/remediation and a run(model) function`,
+      );
+    }
+    const apiVersion = candidate.apiVersion ?? PLUGIN_API_VERSION;
+    if (apiVersion !== PLUGIN_API_VERSION) {
+      throw new Error(
+        `plugin '${pluginPath}' check '${candidate.id}' targets plugin API version ${String(apiVersion)}, but this Chaperone (${VERSION}) supports version ${String(PLUGIN_API_VERSION)}`,
       );
     }
     checks.push(candidate);

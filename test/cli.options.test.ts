@@ -5,11 +5,8 @@ import { formatCheckExplanation, formatChecksList, run } from '../src/cli.js';
 import type { Check } from '../src/engine/types.js';
 import { VERSION } from '../src/version.js';
 
-// As with cli.exitcode.test.ts: only paths that don't call commander's
-// command.error()/process.exit() are exercised in-process. Unknown check
-// IDs, --only/--skip leaving nothing to run, and --output write failures
-// all go through that path and were verified manually instead (see
-// DECISIONS.md, Phase 5) — running them here would kill the vitest worker.
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('formatChecksList', () => {
   it('lists every check with its id, severity, and title', () => {
     const output = formatChecksList(ALL_CHECKS);
@@ -294,7 +291,9 @@ describe('cli scan — --only-category/--skip-category/--min-severity (display f
   });
 
   it('rejects an unrecognized category the same way an unrecognized severity is rejected', () => {
-    expect(() => {
+    const errSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const originalExitCode = process.exitCode;
+    try {
       run([
         'node',
         'chaperone',
@@ -303,7 +302,14 @@ describe('cli scan — --only-category/--skip-category/--min-severity (display f
         '--only-category',
         'not-a-real-category',
       ]);
-    }).toThrow();
+      expect(process.exitCode).toBe(1);
+      expect(String(errSpy.mock.calls[0]?.[0])).toContain(
+        "option '--only-category <categories>' argument 'not-a-real-category' is invalid",
+      );
+    } finally {
+      errSpy.mockRestore();
+      process.exitCode = originalExitCode;
+    }
   });
 });
 
@@ -353,12 +359,7 @@ describe('cli scan — --quiet/--summary-only (console presentation modes)', () 
     expect(printed).toContain('Summary:');
   });
 
-  // --quiet and --summary-only both being set goes through commander's
-  // .conflicts() error path, which calls process.exit() directly — same
-  // "verified manually instead" caveat as cli.exitcode.test.ts documents
-  // for invalid --format/--fail-on values. Manually verified: `chaperone
-  // scan ... --quiet --summary-only` exits 1 with "option '--quiet'
-  // cannot be used with option '--summary-only'".
+  // --quiet with --summary-only is a usage error: see test/cli.errors.test.ts.
 });
 
 // improvement_plan.md 3.12: environment-variable support for common flags.

@@ -6,15 +6,9 @@ import { run } from '../src/cli.js';
 
 const SAMPLE_PLUGIN_PATH = path.join('test', 'fixtures', 'plugins', 'samplePlugin.cjs');
 
-// improvement_plan.md 3.13 (Phase 21, --plugin). As with the other
-// cli.*.test.ts files: only paths that don't call commander's
-// command.error()/process.exit() are exercised in-process here. An
-// invalid plugin module, a nonexistent plugin path, and a plugin
-// check-ID collision with a built-in check all go through that same
-// hard-error path and were verified manually instead — see
-// DECISIONS.md, Phase 21 (loadPlugin/mergeChecks's own error paths are
-// covered directly, without the CLI/command.error() layer, in
-// test/engine/pluginLoader.test.ts).
+// improvement_plan.md 3.13 (Phase 21, --plugin).
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('cli scan — --plugin (in-process, non-throwing paths only)', () => {
   let logSpy: MockInstance<typeof console.log>;
   let errorSpy: MockInstance<typeof console.error>;

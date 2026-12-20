@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { run } from '../../src/cli.js';
-import { detectProfile } from '../../src/discovery/profileDetection.js';
+import { defaultTarget, detectProfile } from '../../src/discovery/profileDetection.js';
 
 // PROPOSED_FIXES.md 6.3.
 describe('detectProfile', () => {
@@ -101,4 +101,18 @@ describe('cli scan — profile auto-detection', () => {
     run(['node', 'chaperone', 'scan', dir, '--no-color']);
     expect(logSpy.mock.calls[0]?.[0] as string).toContain('Profile: mcp (detected)');
   });
+});
+
+describe('defaultTarget (no path given)', () => {
+  it('is the current directory when it holds an agent install', () => {
+    const cwd = path.resolve('test', 'fixtures', 'vulnerable-agent');
+    expect(defaultTarget(cwd)).toBe(cwd);
+  });
+
+  it.each([['mcp-vulnerable'], ['claude-code-project'], ['plugins']])(
+    'is undefined for %s, keeping the no-path behavior (user-level configs included)',
+    (fixture) => {
+      expect(defaultTarget(path.resolve('test', 'fixtures', fixture))).toBeUndefined();
+    },
+  );
 });

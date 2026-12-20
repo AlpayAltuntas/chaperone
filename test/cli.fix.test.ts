@@ -4,14 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { run } from '../src/cli.js';
 
-// improvement_plan.md 3.14 (Phase 22, `chaperone fix`). As with the
-// other cli.*.test.ts files: only paths that don't call commander's
-// command.error()/process.exit() are exercised in-process. --write
-// without --dry-run, an unknown check ID, and an unresolved target all
-// go through that hard-error path and were verified manually instead —
-// see DECISIONS.md, Phase 22 (both manual verification and the
-// underlying logic are also covered directly, without the CLI/
-// command.error() layer, in test/fix/chapSec001Fixer.test.ts).
+// improvement_plan.md 3.14 (Phase 22, `chaperone fix`).
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('cli fix — guided remediation (in-process, non-throwing paths only)', () => {
   let logSpy: MockInstance<typeof console.log>;
   let dir: string;

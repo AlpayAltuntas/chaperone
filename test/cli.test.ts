@@ -1,25 +1,65 @@
-import { describe, expect, it } from 'vitest';
-import { buildProgram, run } from '../src/cli.js';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { COMMANDS, formatHelp, run } from '../src/cli.js';
 import { VERSION } from '../src/version.js';
 
 describe('cli', () => {
-  it('names the program chaperone with a description and version', () => {
-    const program = buildProgram();
+  let logSpy: MockInstance<typeof console.log>;
 
-    expect(program.name()).toBe('chaperone');
-    expect(program.description()).toMatch(/security scanner/i);
-    expect(program.version()).toBe(VERSION);
+  beforeEach(() => {
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
-  it('includes chaperone in its help output', () => {
-    const helpText = buildProgram().helpInformation();
-
-    expect(helpText).toContain('chaperone');
+  afterEach(() => {
+    logSpy.mockRestore();
   });
 
-  it('prints help instead of throwing when invoked with no arguments', () => {
-    expect(() => {
-      run(['node', 'chaperone']);
-    }).not.toThrow();
+  const printed = (): string => logSpy.mock.calls.map((c) => String(c[0])).join('\n');
+
+  it('describes the program and lists every command in its help', () => {
+    const help = formatHelp();
+
+    expect(help).toContain('Usage: chaperone <command> [options]');
+    expect(help).toMatch(/security scanner/i);
+    for (const command of COMMANDS) {
+      expect(help).toContain(command.name);
+    }
+  });
+
+  it('prints help when invoked with no arguments', () => {
+    run(['node', 'chaperone']);
+
+    expect(printed()).toContain('Usage: chaperone <command> [options]');
+  });
+
+  it.each([['-V'], ['--version'], ['version']])('%s prints the version', (flag) => {
+    run(['node', 'chaperone', flag]);
+
+    expect(printed()).toBe(VERSION);
+  });
+
+  it.each([[['scan', '--help']], [['scan', '-h']], [['help', 'scan']]])(
+    '%j prints the scan help',
+    (args) => {
+      run(['node', 'chaperone', ...args]);
+
+      expect(printed()).toContain('Usage: chaperone scan [options] [path]');
+      expect(printed()).toContain('--fail-on <severity>');
+      expect(printed()).toContain('env: CHAPERONE_FAIL_ON');
+      expect(printed()).toContain('default: "high"');
+    },
+  );
+
+  it('gives every command its own help', () => {
+    for (const command of COMMANDS) {
+      expect(formatHelp(command.name)).toContain(`Usage: chaperone ${command.name}`);
+    }
+  });
+
+  it('wraps help to 80 columns', () => {
+    for (const text of [formatHelp(), ...COMMANDS.map((c) => formatHelp(c.name))]) {
+      for (const line of text.split('\n')) {
+        expect(line.length).toBeLessThanOrEqual(80);
+      }
+    }
   });
 });

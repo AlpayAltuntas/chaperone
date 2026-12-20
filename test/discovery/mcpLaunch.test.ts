@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ALL_CHECKS } from '../../src/checks/index.js';
 import { containerRunPrivileges } from '../../src/discovery/containerPrivileges.js';
 import { discoverAgent } from '../../src/discovery/index.js';
-import { globalMcpConfigCandidates } from '../../src/discovery/mcpProfile.js';
+import { globalMcpConfigCandidates, pickUserMcpConfig } from '../../src/discovery/mcpProfile.js';
 import { runChecks } from '../../src/engine/index.js';
 
 // PROPOSED_FIXES.md Appendix A.12: four dangerous servers that used to
@@ -236,5 +236,44 @@ describe('docker-compose services (default profile)', () => {
       'network_mode: host, bind mount of /var/run/docker.sock',
     );
     expect(findings[0]?.location.line).toBe(2);
+  });
+});
+
+describe('pickUserMcpConfig', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'chaperone-user-mcp-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const write = (name: string, content: string): string => {
+    const file = path.join(dir, name);
+    writeFileSync(file, content);
+    return file;
+  };
+
+  it('skips an existing config with no servers for a later one that has some', () => {
+    const desktop = write('claude_desktop_config.json', '{"preferences": {}}');
+    const claudeJson = write(
+      'claude.json',
+      '{"projects": {"/p": {"mcpServers": {"x": {"command": "node"}}}}}',
+    );
+    expect(pickUserMcpConfig([desktop, path.join(dir, 'missing.json'), claudeJson])).toBe(
+      claudeJson,
+    );
+  });
+
+  it('falls back to the first existing config when none defines servers', () => {
+    const empty = write('a.json', '{}');
+    const broken = write('b.json', '{ not json');
+    expect(pickUserMcpConfig([path.join(dir, 'missing.json'), empty, broken])).toBe(empty);
+  });
+
+  it('returns null when none exists', () => {
+    expect(pickUserMcpConfig([path.join(dir, 'missing.json')])).toBeNull();
   });
 });

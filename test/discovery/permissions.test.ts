@@ -4,6 +4,11 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getFilePermissionFact } from '../../src/discovery/permissions.js';
 
+// POSIX file modes mean nothing on Windows: Node synthesizes them from
+// the read-only attribute, so Chaperone reports them as unknown there
+// (see test/discovery/permissions.test.ts) and these cases can't fire.
+const ON_WINDOWS = process.platform === 'win32';
+
 // File permission bits are set at test time via chmod rather than relying on
 // a committed mode: git only preserves the executable bit, so a fixture
 // checked out through git (and possibly through a different umask) cannot
@@ -19,7 +24,7 @@ describe('getFilePermissionFact', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('reports a group/other-readable file as such', () => {
+  it.skipIf(ON_WINDOWS)('reports a group/other-readable file as such', () => {
     const filePath = path.join(dir, 'config.yaml');
     writeFileSync(filePath, 'a: 1\n', { mode: 0o644 });
 
@@ -30,7 +35,7 @@ describe('getFilePermissionFact', () => {
     expect(fact.groupOrOtherReadable).toBe(true);
   });
 
-  it('reports an owner-only file as not group/other-readable', () => {
+  it.skipIf(ON_WINDOWS)('reports an owner-only file as not group/other-readable', () => {
     const filePath = path.join(dir, 'config.yaml');
     writeFileSync(filePath, 'a: 1\n', { mode: 0o600 });
 
@@ -49,7 +54,7 @@ describe('getFilePermissionFact', () => {
     expect(fact.groupOrOtherReadable).toBeNull();
   });
 
-  it('reports a group/other-writable directory', () => {
+  it.skipIf(ON_WINDOWS)('reports a group/other-writable directory', () => {
     const sub = path.join(dir, 'skills');
     mkdirSync(sub);
     chmodSync(sub, 0o777);

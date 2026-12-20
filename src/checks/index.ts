@@ -7,6 +7,8 @@ import { chapAgy005PrivilegedContainer } from './agency/chapAgy005PrivilegedCont
 import { chapAgy006BypassPermissions } from './agency/chapAgy006BypassPermissions.js';
 import { chapAgy007PreapprovedShell } from './agency/chapAgy007PreapprovedShell.js';
 import { chapAgy008UnrestrictedWebFetch } from './agency/chapAgy008UnrestrictedWebFetch.js';
+import { chapAgy009UnapprovedExec } from './agency/chapAgy009UnapprovedExec.js';
+import { chapAgy010ElevatedForAnyone } from './agency/chapAgy010ElevatedForAnyone.js';
 import { chapSec009SecretFilesNotDenied } from './secrets/chapSec009SecretFilesNotDenied.js';
 import { chapSup008AutoApprovedMcpServers } from './supplyChain/chapSup008AutoApprovedMcpServers.js';
 import { chapSup009DangerousSettingsCommand } from './supplyChain/chapSup009DangerousSettingsCommand.js';
@@ -15,6 +17,7 @@ import { chapInj002ToolOutputTrusted } from './injection/chapInj002ToolOutputTru
 import { chapInj003NoToolAllowlist } from './injection/chapInj003NoToolAllowlist.js';
 import { chapInj004AutoExecuteFromMessages } from './injection/chapInj004AutoExecuteFromMessages.js';
 import { chapInj005ChannelTrustLevel } from './injection/chapInj005ChannelTrustLevel.js';
+import { chapInj006OpenChannelAccess } from './injection/chapInj006OpenChannelAccess.js';
 import { chapNet001GatewayExposed } from './network/chapNet001GatewayExposed.js';
 import { chapNet002WeakGatewayAuth } from './network/chapNet002WeakGatewayAuth.js';
 import { chapNet003PlaintextTransport } from './network/chapNet003PlaintextTransport.js';
@@ -61,6 +64,8 @@ export const ALL_CHECKS: readonly Check[] = [
   chapAgy006BypassPermissions,
   chapAgy007PreapprovedShell,
   chapAgy008UnrestrictedWebFetch,
+  chapAgy009UnapprovedExec,
+  chapAgy010ElevatedForAnyone,
   // Supply chain & skill provenance
   chapSup001UnverifiedSources,
   chapSup002NoIntegrityVerification,
@@ -77,6 +82,7 @@ export const ALL_CHECKS: readonly Check[] = [
   chapInj003NoToolAllowlist,
   chapInj004AutoExecuteFromMessages,
   chapInj005ChannelTrustLevel,
+  chapInj006OpenChannelAccess,
   // Exposure & network posture
   chapNet001GatewayExposed,
   chapNet002WeakGatewayAuth,

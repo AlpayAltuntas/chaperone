@@ -2638,3 +2638,146 @@ redis-store` quiet while catching `auth: xoxb-1234-…`. A
 - **No third-party action for opening PRs**: `git` and the preinstalled
   `gh` CLI do it, which keeps the dependency surface small.
 - **Never auto-merged.** A person reviews every data change.
+
+## 0.6.1 — Security patch (ROADMAP.md)
+
+- **Runtime and dev dependencies get different audit thresholds.** What
+  users install fails CI on any advisory (`--omit=dev --audit-level=low`):
+  a security scanner with a known-vulnerable runtime dependency undercuts
+  its own report, and Socket caps the Vulnerability score at 50 for one.
+  Dev tooling keeps `high`; a moderate advisory in a test runner shouldn't
+  block a release nobody installs it from.
+- **A daily scheduled audit, not only push-triggered.** zod's advisory was
+  published after the last push, so CI never saw it. The scheduled job
+  needs no secrets and writes nothing.
+- **Four moderate advisories left in Stryker's dependencies.** Stryker
+  10.2.0 (latest) pins `minimatch` 10.2.6 and pulls `qs` via
+  `typed-rest-client`. Forcing versions with `overrides` would test a
+  combination Stryker doesn't, for a non-blocking job that isn't shipped.
+  Revisit when Stryker updates.
+
+## 0.7.0 work — Fewer dependencies (ROADMAP.md)
+
+Runtime dependencies went from six (`commander`, `ignore`, `picocolors`,
+`typescript`, `yaml`, `zod`) to five (`acorn`,
+`@sveltejs/acorn-typescript`, `ignore`, `yaml`, `zod`); the install went
+from about 35 MB to 11.5 MB.
+
+- **`commander` → `node:util` `parseArgs`, behind a small declarative
+  layer (`src/cliArgs.ts`).** It covers exactly what the CLI used:
+  per-command options, env-var fallbacks run through the same parser as
+  the flag, defaults, repeatable and conflicting options, generated help.
+  Usage errors throw `CliError`; `run()` prints `error: ...` and sets exit
+  code 1 rather than calling `process.exit()`, so every usage error is now
+  tested in-process (`test/cli.errors.test.ts`) instead of by hand.
+- **`picocolors` → five ANSI codes (`src/reporters/ansi.ts`).** Not
+  `util.styleText`: its stream-aware color detection only exists from
+  Node 22.13, above our 22.12 floor, and we need picocolors' exact
+  detection rules (NO_COLOR, FORCE_COLOR, TTY, CI, `--no-color`), which
+  are now unit-tested.
+- **`typescript` → `acorn` + `@sveltejs/acorn-typescript`.** Both MIT,
+  dependency-free, about 0.8 MB together. The detection logic was ported
+  rule by rule to ESTree; the acceptance bar was the existing AST suites
+  passing unmodified, which they do. Differences, all deliberate:
+  - acorn rejects a file with a syntax error where TypeScript recovered
+    a partial tree. Each file is tried as a module, then a script, then
+    (for `.js`) with JSX; a file that parses under none is listed as
+    skipped (`could not parse as JavaScript/TypeScript`), so it can't
+    pass as clean. Such a file can't run under Node either.
+  - TypeScript's BinaryExpression is split in ESTree into Binary,
+    Logical, Assignment and Sequence expressions; taint propagation
+    covers all four, matching the old reach.
+  - A rest element in an object pattern (`const { ...rest } = cp`) no
+    longer becomes a bogus `cp.rest` binding.
+  - Scans got about 3x faster (0.65 s → 0.21 s on the vulnerable
+    fixture): loading the TypeScript compiler dominated start-up.
+    `typescript` stays as a dev dependency for the build.
+- **No source maps in the package**, and a CI size budget: 1 MB
+  unpacked, 15 MB installed (`zod` is 8 MB of the 11.5). Replacing zod
+  was considered and rejected for now: it validates findings, config and
+  baselines, and generates the published JSON Schema (0.8.0).
+- **`legacy-peer-deps=true` stays.** Re-checked 2026-12-20: resolving
+  from scratch on npm 10.9.2 still crashes (`Cannot read properties of
+null (reading 'edgesOut')`) without it.
+- **`check-update` and `--docker` removed**, not deprecated first: no
+  0.7/0.8 is published between 0.6.1 and 1.0, so a deprecation warning
+  would reach no one. Instead both fail with directions to the
+  replacement (`npm outdated -g`, `docker cp` then scan).
+
+## 0.9.0 work — OpenClaw policies and config-format scoping (ROADMAP.md)
+
+- **Source**: docs.openclaw.ai, read 2026-12-20 (shared channel
+  policies, exec, elevated, sandboxing, security audit checks). Key names
+  and values in `src/checks/shared/openclaw.ts` are quoted from there.
+- **Config format is now part of the model** (`config.dialect`:
+  `chaperone` or `openclaw`). Seven checks read keys that only exist in
+  Chaperone's own convention (`trust.*`, `logging.*`, `kill_switch`):
+  `INJ-001/003/004/005` and `OBS-001/002/003`. On an `openclaw.json` they
+  produced false positives (OBS-001 "no audit log", OBS-003 "no kill
+  switch" on the OpenClaw fixture). They now declare
+  `appliesToConfig: ['chaperone']` and are listed as not applicable, the
+  same transparency profile scoping already had. `appliesToConfig` is an
+  optional `Check` field, so plugins can use it too.
+- **Three OpenClaw checks, not a reinterpretation of the old ones.** The
+  OpenClaw keys mean different things from the convention's (`dmPolicy`
+  is about who may message, `trust.tool_allowlist` about what tools may
+  run), so mapping one onto the other would blur both:
+  - `CHAP-INJ-006` channel open to anyone: High for `dmPolicy: "open"`,
+    Medium for an open group policy. OpenClaw's audit rates an open DM
+    policy critical; we keep High on its own and let the combination
+    below carry Critical, so one exposure isn't scored twice.
+  - `CHAP-AGY-009` host commands without approval: High when set
+    (`mode: "full"`, legacy `security: "full"` without `ask: "always"`),
+    Medium when left unset on a non-sandboxed host. The docs state that
+    unset means full with no prompts there; flagging the default is the
+    point, but at a lower severity than choosing it. Critical when a
+    channel is also open to anyone (OpenClaw's own
+    `security.exposure.open_channels_with_exec`).
+  - `CHAP-AGY-010` elevated mode for any sender: Critical, matching
+    OpenClaw's `tools.elevated.allowFrom.<provider>.wildcard`.
+- **Known gaps**: per-agent exec overrides (`agents.entries.<id>.tools.exec`)
+  and the exec approval allowlist, which OpenClaw keeps in its SQLite state
+  database rather than `openclaw.json`, aren't read. OpenClaw's logging and
+  skills locations aren't modeled, so the logging checks simply don't run
+  on it rather than guess.
+- **The hardened `clean-agent` sample** scores 81 (B) on a fresh checkout
+  only because git doesn't store `chmod 600` and the referenced env vars
+  aren't set on a developer machine; set up like a real install it scores
+  100 (A), which `test/scan/fullCatalog.test.ts` asserts. The README's
+  "try it" example now shows that setup instead of changing the fixture.
+
+## Release 0.7.0 — Windows, docs, and shipping the 1.0 plan (ROADMAP.md)
+
+- **Windows is blocking, with honest skips.** Node's file modes on
+  Windows are synthesized from the read-only attribute, so POSIX-mode
+  tests can't hold there; they skip on `win32` (and only those), and the
+  catalog tests expect `CHAP-SEC-003` to be absent. The golden snapshot
+  suite is POSIX-only because the same report legitimately differs on
+  Windows (separators, JSON escaping, 8.3 temp paths). Two real Windows
+  bugs surfaced and were fixed rather than skipped: `--all C:\agents\*`
+  wasn't recognized as a wildcard, and checked-out files had CRLF line
+  endings (`.gitattributes`).
+- **Saying what couldn't be checked.** On Windows the permission checks
+  used to find nothing without saying so, which broke the "clear
+  provenance" rule. The report now lists them under "Skipped".
+- **Tests stopped depending on checkout modes.** The `.chaperonerc.json`
+  and baseline tests relied on `clean-agent` reporting `CHAP-SEC-003`
+  because git checks files out as 644, which also varies with umask.
+  They use a small generated install (`test/support/installs.ts`) whose
+  findings don't depend on platform, modes or environment.
+- **The README is an introduction, not the manual.** Reference material
+  moved to `docs/USAGE.md`, `docs/PROFILES.md` and `docs/PLUGINS.md`;
+  contributor notes to `CONTRIBUTING.md`. The planning documents moved
+  to `docs/history/` with an index. Code comments keep citing them by
+  name and section ("PROPOSED_FIXES.md 2.2"): the names are unique in
+  the repository, and rewriting several hundred citations would add
+  noise without making any of them clearer.
+- **The user-level MCP config is the first with servers.** Testing on a
+  real machine showed an empty Claude Desktop config hiding Claude
+  Code's `~/.claude.json`. The first candidate that defines a server
+  wins; when none does, the first that exists is reported as defining
+  none, as before.
+- **Checked against 0.6.0 directly.** Every fixture install was scanned
+  with both versions: findings are identical except on the two OpenClaw
+  configs, exactly where the new OpenClaw checks and format scoping
+  apply. A JSON report saved by 0.6.0 loads as a `--baseline`.

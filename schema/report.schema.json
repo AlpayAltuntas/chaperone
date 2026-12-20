@@ -1,0 +1,145 @@
+{
+  "$id": "https://github.com/AlpayAltuntas/chaperone/blob/main/schema/report.schema.json",
+  "title": "Chaperone JSON report, schema version 1",
+  "description": "Output of `chaperone scan --format json`. With --all, the output is a JSON array of these.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": { "type": "number", "const": 1 },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "const": "chaperone" },
+        "version": { "type": "string" }
+      },
+      "required": ["name", "version"]
+    },
+    "target": { "type": "string" },
+    "targetRootResolved": { "type": "boolean" },
+    "profile": {
+      "type": "object",
+      "properties": { "name": { "type": "string" }, "detected": { "type": "boolean" } },
+      "required": ["name", "detected"]
+    },
+    "advisoryData": {
+      "type": "object",
+      "properties": {
+        "snapshotDate": { "type": "string" },
+        "bundledAdvisories": { "type": "number" },
+        "extraFile": { "type": ["string", "null"] },
+        "extraAdvisories": { "type": "number" }
+      },
+      "required": ["snapshotDate", "bundledAdvisories", "extraFile", "extraAdvisories"]
+    },
+    "timestamp": { "type": "string" },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "totalFindings": { "type": "number" },
+        "bySeverity": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low", "info"]
+          },
+          "additionalProperties": { "type": "number" },
+          "required": ["critical", "high", "medium", "low", "info"]
+        },
+        "score": { "type": "number" },
+        "band": { "type": "string", "enum": ["A", "B", "C", "D", "F"] },
+        "scoreVersion": { "type": "number" }
+      },
+      "required": ["totalFindings", "bySeverity", "score", "band"]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "checkId": { "type": "string" },
+          "title": { "type": "string" },
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+          "category": {
+            "type": "string",
+            "enum": ["secrets", "agency", "supply-chain", "injection", "network", "observability"]
+          },
+          "owasp": { "type": "string" },
+          "message": { "type": "string" },
+          "location": {
+            "type": "object",
+            "properties": {
+              "filePath": { "type": ["string", "null"] },
+              "line": { "type": ["number", "null"] },
+              "detail": { "type": ["string", "null"] }
+            },
+            "required": ["filePath", "line", "detail"]
+          },
+          "relatedLocations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "filePath": { "type": ["string", "null"] },
+                "line": { "type": ["number", "null"] },
+                "detail": { "type": ["string", "null"] }
+              },
+              "required": ["filePath", "line", "detail"]
+            }
+          },
+          "remediation": { "type": "string" }
+        },
+        "required": [
+          "checkId",
+          "title",
+          "severity",
+          "category",
+          "owasp",
+          "message",
+          "location",
+          "remediation"
+        ]
+      }
+    },
+    "inspected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "config",
+              "gitignore",
+              "skill-manifest",
+              "skill-source",
+              "skill-install-script",
+              "skill-lockfile",
+              "log-file",
+              "other"
+            ]
+          }
+        },
+        "required": ["path", "kind"]
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "path": { "type": "string" }, "reason": { "type": "string" } },
+        "required": ["path", "reason"]
+      }
+    }
+  },
+  "required": [
+    "tool",
+    "target",
+    "targetRootResolved",
+    "timestamp",
+    "summary",
+    "findings",
+    "inspected",
+    "skipped"
+  ]
+}

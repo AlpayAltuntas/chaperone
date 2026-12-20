@@ -535,3 +535,49 @@ describe('detectCapabilities — evidence (PROPOSED_FIXES.md 4.2)', () => {
     expect(merged.evidence.filter((e) => e.capability === 'shellExec')).toHaveLength(10);
   });
 });
+
+describe('detectCapabilities — files that do not parse', () => {
+  it('reports a parse failure instead of returning a silent clean result', () => {
+    let failures = 0;
+    const result = detectCapabilities(
+      'skill.js',
+      "const cp = require('child_process'); cp.exec(x) {{{",
+      'skill.js',
+      () => {
+        failures++;
+      },
+    );
+    expect(failures).toBe(1);
+    expect(result.shellExec).toBe(false);
+  });
+
+  it('does not report a file that parses', () => {
+    let failures = 0;
+    detectCapabilities(
+      'skill.ts',
+      'enum Mode { A }\nconst x = 1 satisfies number;',
+      'skill.ts',
+      () => {
+        failures++;
+      },
+    );
+    expect(failures).toBe(0);
+  });
+
+  it.each([
+    ['sloppy-mode script', 'skill.js', "with (obj) { require('child_process').exec(c); }"],
+    [
+      'JSX in a .js file',
+      'widget.js',
+      "const cp = require('child_process');\nconst el = <b onClick={() => cp.exec(c)} />;",
+    ],
+    [
+      'TypeScript decorators and generics',
+      'skill.ts',
+      "import { exec } from 'child_process';\nclass A<T> { @log() run(c: T): void { exec(String(c)); } }",
+    ],
+    ['a hashbang line', 'run.js', "#!/usr/bin/env node\nrequire('child_process').exec(c);"],
+  ])('parses %s', (_label, file, source) => {
+    expect(detectCapabilities(file, source).shellExec).toBe(true);
+  });
+});

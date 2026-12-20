@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG_FILENAME } from './chaperoneConfig.js';
 // JSON has no comments, so explanations go in "//" keys, which the config
 // schema ignores.
 export const STARTER_CONFIG = {
-  '//': 'Chaperone scan settings. Every key is optional. See README: "Suppressions & overrides".',
+  '//': 'Chaperone scan settings. Every key is optional. See https://github.com/AlpayAltuntas/chaperone/blob/main/docs/USAGE.md#suppressions-and-overrides-chaperonercjson',
   '//severityOverrides':
     'Change a check\'s severity for this repo, e.g. { "CHAP-AGY-004": "low" }.',
   severityOverrides: {},

@@ -1,5 +1,7 @@
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatConsoleReport } from '../../src/reporters/console.js';
+import { displayPath, formatConsoleReport } from '../../src/reporters/console.js';
 import type { Finding } from '../../src/model/types.js';
 import type { ScanMetadata } from '../../src/reporters/types.js';
 
@@ -173,5 +175,78 @@ describe('formatConsoleReport', () => {
       expect(output).not.toContain('No findings.');
       expect(output).toContain('Summary: 0 findings');
     });
+  });
+});
+
+describe('formatConsoleReport — grouping and paths', () => {
+  const META = { ...METADATA, target: '/fake/target' };
+  const inTarget = (file: string): Finding['location'] => ({
+    filePath: `/fake/target/${file}`,
+    line: 3,
+    detail: null,
+  });
+
+  it('groups several findings of one check under one header with a shared remediation', () => {
+    const output = formatConsoleReport(
+      [
+        makeFinding({ message: 'first', location: inTarget('a.yaml') }),
+        makeFinding({ message: 'second', location: inTarget('b.yaml') }),
+      ],
+      META,
+      { color: false },
+    );
+
+    expect(output).toContain('[CHAP-SEC-001] Plaintext secrets in config — 2 findings');
+    expect(output.match(/Remediation: use an env var/g)).toHaveLength(1);
+    expect(output).toContain('    - first\n      Location: a.yaml:3');
+    expect(output).toContain('    - second\n      Location: b.yaml:3');
+  });
+
+  it('prints a remediation per finding when they differ', () => {
+    const output = formatConsoleReport(
+      [
+        makeFinding({ message: 'first', remediation: 'fix one way' }),
+        makeFinding({ message: 'second', remediation: 'fix another way' }),
+      ],
+      META,
+      { color: false },
+    );
+
+    expect(output).toContain('      Remediation: fix one way');
+    expect(output).toContain('      Remediation: fix another way');
+  });
+
+  it('keeps a single finding as one block', () => {
+    const output = formatConsoleReport([makeFinding({ location: inTarget('config.yaml') })], META, {
+      color: false,
+    });
+
+    expect(output).toContain(
+      '  [CHAP-SEC-001] Plaintext secrets in config\n    a secret is exposed',
+    );
+    expect(output).toContain('    Location: config.yaml:3');
+    expect(output).not.toContain('— 1 findings');
+  });
+});
+
+describe('displayPath', () => {
+  it('shows a path inside the target relative to it', () => {
+    expect(displayPath('/t/skills/a/index.js', '/t')).toBe(path.join('skills', 'a', 'index.js'));
+  });
+
+  it('keeps a path outside the target, with the home directory as ~', () => {
+    expect(displayPath('/elsewhere/x', '/t')).toBe('/elsewhere/x');
+    expect(displayPath(path.join(os.homedir(), '.claude', 'settings.json'), '/t')).toBe(
+      `~${path.sep}${path.join('.claude', 'settings.json')}`,
+    );
+  });
+
+  it('shows the target itself as ./', () => {
+    expect(displayPath('/t', '/t')).toBe(`.${path.sep}`);
+  });
+
+  it('keeps a sibling sharing its prefix, and a ..-named child stays relative', () => {
+    expect(displayPath('/target-other/x', '/target')).toBe('/target-other/x');
+    expect(displayPath('/t/..cache/x', '/t')).toBe(path.join('..cache', 'x'));
   });
 });

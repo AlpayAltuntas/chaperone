@@ -1,9 +1,15 @@
 #!/usr/bin/env node
 import { realpathSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Command, InvalidArgumentError, Option } from 'commander';
 import { ALL_CHECKS } from './checks/index.js';
-import { checkForUpdate, renderUpdateCheckResult } from './checkUpdate.js';
+import {
+  CliError,
+  formatCommandHelp,
+  formatProgramHelp,
+  parseCommand,
+  wantsHelp,
+  type CommandSpec,
+} from './cliArgs.js';
 import { findNewFindings, loadBaseline } from './config/baseline.js';
 import {
   applyChaperoneConfig,
@@ -11,10 +17,9 @@ import {
   loadChaperoneConfig,
   type ChaperoneConfig,
 } from './config/chaperoneConfig.js';
-import { extractDockerSource } from './discovery/dockerSource.js';
 import { errorMessage } from './discovery/errors.js';
 import { DISCOVERY_PROFILES, discoverAgent, type DiscoveryProfile } from './discovery/index.js';
-import { detectProfile } from './discovery/profileDetection.js';
+import { defaultTarget, detectProfile } from './discovery/profileDetection.js';
 import { writeStarterConfig } from './config/initConfig.js';
 import { advisoryDataInfo, loadVulnDbFile, resetVulnDb } from './checks/shared/advisoryDb.js';
 import { expandAllPattern } from './discovery/multiRoot.js';
@@ -27,6 +32,7 @@ import {
   CheckCategorySchema,
   type AgentModel,
   type CheckCategory,
+  type FilePermissionFact,
   type Finding,
   type Severity,
 } from './model/types.js';
@@ -60,7 +66,6 @@ interface ScanCommandOptions {
   /** Unset means auto-detect per target (PROPOSED_FIXES.md 6.3). */
   profile?: DiscoveryProfile;
   all?: string;
-  docker?: string;
   plugin?: string[];
 }
 
@@ -74,21 +79,21 @@ export function isCiEnvironment(env: NodeJS.ProcessEnv): boolean {
 
 function parseFormat(value: string): ReportFormat {
   if (!(REPORT_FORMATS as readonly string[]).includes(value)) {
-    throw new InvalidArgumentError(`must be one of: ${REPORT_FORMATS.join(', ')}`);
+    throw new Error(`must be one of: ${REPORT_FORMATS.join(', ')}`);
   }
   return value as ReportFormat;
 }
 
 function parseSeverity(value: string): Severity {
   if (!(SEVERITY_ORDER as readonly string[]).includes(value)) {
-    throw new InvalidArgumentError(`must be one of: ${SEVERITY_ORDER.join(', ')}`);
+    throw new Error(`must be one of: ${SEVERITY_ORDER.join(', ')}`);
   }
   return value as Severity;
 }
 
 function parseProfile(value: string): DiscoveryProfile {
   if (!(DISCOVERY_PROFILES as readonly string[]).includes(value)) {
-    throw new InvalidArgumentError(`must be one of: ${DISCOVERY_PROFILES.join(', ')}`);
+    throw new Error(`must be one of: ${DISCOVERY_PROFILES.join(', ')}`);
   }
   return value as DiscoveryProfile;
 }
@@ -109,7 +114,7 @@ function parseCategoryList(value: string): CheckCategory[] {
     .filter((category) => category.length > 0);
   for (const category of raw) {
     if (!(CHECK_CATEGORIES as readonly string[]).includes(category)) {
-      throw new InvalidArgumentError(`must be one of: ${CHECK_CATEGORIES.join(', ')}`);
+      throw new Error(`must be one of: ${CHECK_CATEGORIES.join(', ')}`);
     }
   }
   return raw as CheckCategory[];
@@ -131,6 +136,29 @@ function applyDisplayFilters(findings: readonly Finding[], options: ScanCommandO
     result = result.filter((finding) => severityMeetsThreshold(finding.severity, threshold));
   }
   return result;
+}
+
+/**
+ * A skipped entry when file modes couldn't be read (Windows, where Node
+ * synthesizes them): the permission checks then find nothing, and the
+ * report must say they couldn't look rather than imply all is well.
+ */
+export function unknownPermissionsNote(
+  permissions: readonly FilePermissionFact[],
+): Array<{ path: string; reason: string }> {
+  return permissions.some((fact) => fact.exists && fact.groupOrOtherReadable === null)
+    ? [
+        {
+          path: '(file permissions)',
+          reason:
+            'file modes are unknown on this platform (Windows has no POSIX modes), so CHAP-SEC-003, CHAP-SEC-004, CHAP-SEC-006, CHAP-SEC-008 and CHAP-OBS-004 could not check who can read or write these files',
+        },
+      ]
+    : [];
+}
+
+function dialectLabel(dialect: string): string {
+  return dialect === 'openclaw' ? 'OpenClaw (openclaw.json)' : "Chaperone's convention";
 }
 
 /** Renders the `checks` subcommand's catalog listing (id, title, severity). */
@@ -159,6 +187,9 @@ export function formatCheckExplanation(check: Check): string {
     ...(check.appliesToProfiles !== undefined
       ? [`Profiles: ${check.appliesToProfiles.join(', ')} only`]
       : []),
+    ...(check.appliesToConfig !== undefined
+      ? [`Configs:  ${check.appliesToConfig.map(dialectLabel).join(', ')} only`]
+      : []),
     '',
     'Detects:',
     `  ${check.detects}`,
@@ -171,13 +202,12 @@ export function formatCheckExplanation(check: Check): string {
   ].join('\n');
 }
 
-/** Applies --only/--skip and runs the check suite, erroring out (via `command`) if the filters leave nothing to run. */
+/** Applies --only/--skip and runs the check suite; a usage error if the filters leave nothing to run. */
 function runCheckSuite(
   model: AgentModel,
   checks: readonly Check[],
   options: ScanCommandOptions,
   profile: DiscoveryProfile,
-  command: Command,
 ): RunChecksResult {
   const runOptions = {
     ...(options.only ? { only: options.only } : {}),
@@ -187,10 +217,12 @@ function runCheckSuite(
   const result = runChecks(model, checks, runOptions);
 
   if (result.checksRun.length === 0) {
-    command.error(
+    throw new CliError(
       result.checksNotApplicable.length > 0
         ? `--only/--skip left no checks that apply to --profile ${profile}. Run \`chaperone checks\` to see available check IDs.`
-        : '--only/--skip left no checks to run. Run `chaperone checks` to see available check IDs.',
+        : result.checksNotApplicableToConfig.length > 0
+          ? `--only/--skip left no checks that apply to this config format (${model.config.dialect ?? 'chaperone'}). Run \`chaperone checks\` to see available check IDs.`
+          : '--only/--skip left no checks to run. Run `chaperone checks` to see available check IDs.',
     );
   }
 
@@ -200,8 +232,6 @@ function runCheckSuite(
 interface OneTargetSpec {
   /** Passed straight through to discoverAgent as targetPath. */
   targetPath: string | undefined;
-  /** Overrides the report's displayed `target` — used by --docker, whose real targetPath is a throwaway temp directory the user never asked to see. */
-  displayTarget?: string;
 }
 
 interface OneTargetResult {
@@ -215,7 +245,7 @@ interface OneTargetResult {
 /**
  * The full discover -> check -> config/baseline-adjust -> display-filter
  * pipeline for exactly one target — factored out of the scan action so
- * --all (improvement_plan.md 3.2) and --docker (3.3) can run it once per
+ * --all (improvement_plan.md 3.2) can run it once per
  * target and let reporters/index.ts's renderMultiTargetReport aggregate
  * the results, while a single target (still the overwhelming majority of
  * invocations) goes through the exact same function with no behavior
@@ -225,7 +255,6 @@ function scanOneTarget(
   spec: OneTargetSpec,
   checks: readonly Check[],
   options: ScanCommandOptions,
-  command: Command,
   rcConfig: ChaperoneConfig,
   baseline: ScanReport | undefined,
   knownIds: ReadonlySet<string>,
@@ -239,7 +268,7 @@ function scanOneTarget(
   } else {
     const detection = detectProfile(spec.targetPath);
     if ('error' in detection) {
-      command.error(detection.error);
+      throw new CliError(detection.error);
     }
     profile = detection.profile;
     profileDetected = detection.detected;
@@ -253,7 +282,7 @@ function scanOneTarget(
   // No point evaluating checks against an empty/placeholder model when
   // no installation was even located — every "finding" would be about a
   // target that doesn't exist, which is confusing, not helpful.
-  const suite = targetRootResolved ? runCheckSuite(model, checks, options, profile, command) : null;
+  const suite = targetRootResolved ? runCheckSuite(model, checks, options, profile) : null;
   const rawFindings = suite?.findings ?? [];
   // Surfaced like any other skipped input so a profile-scoped check is
   // never silently missing from a report (PROPOSED_FIXES.md 2.8).
@@ -267,6 +296,18 @@ function scanOneTarget(
           },
         ]
       : []),
+    ...(suite !== null && suite.checksNotApplicableToConfig.length > 0
+      ? [
+          {
+            path: `(config: ${model.config.dialect ?? 'chaperone'})`,
+            reason: `${
+              (model.config.dialect ?? 'chaperone') === 'openclaw'
+                ? "checks that read Chaperone's own config keys, which openclaw.json doesn't use"
+                : "checks for OpenClaw's openclaw.json, not this config format"
+            }: ${suite.checksNotApplicableToConfig.join(', ')}`,
+          },
+        ]
+      : []),
     ...(suite !== null && options.ciSkippedEnvCheck === true
       ? [
           {
@@ -275,6 +316,7 @@ function scanOneTarget(
           },
         ]
       : []),
+    ...(suite !== null ? unknownPermissionsNote(model.permissions) : []),
   ];
 
   // severityOverrides/ignore are a real reclassification the user has
@@ -306,7 +348,7 @@ function scanOneTarget(
 
   const checksRun = new Set(suite?.checksRun ?? []);
   const metadata: ScanMetadata = {
-    target: spec.displayTarget ?? model.targetRoot,
+    target: model.targetRoot,
     targetRootResolved,
     timestamp: new Date().toISOString(),
     toolVersion: VERSION,
@@ -322,477 +364,557 @@ function scanOneTarget(
   return { metadata, findings, displayFindings, targetRootResolved };
 }
 
-export function buildProgram(): Command {
-  const program = new Command();
+const PROGRAM = 'chaperone';
+const DESCRIPTION =
+  'Security scanner that audits self-hosted personal AI agents for OWASP-LLM-mapped security weaknesses.';
 
-  program
-    .name('chaperone')
-    .description(
-      'Security scanner that audits self-hosted personal AI agents for OWASP-LLM-mapped security weaknesses.',
-    )
-    .version(VERSION);
-
-  program
-    .command('scan')
-    .argument(
-      '[path]',
-      'agent root/config directory to scan (probes known default locations if omitted)',
-    )
-    .description('Scan an agent installation and report security findings')
-    .addOption(
-      new Option('--format <format>', `output format (${REPORT_FORMATS.join('|')})`)
-        .argParser(parseFormat)
-        .default('console')
-        .env('CHAPERONE_FORMAT'),
-    )
-    .addOption(
-      new Option('--fail-on <severity>', 'minimum severity for a non-zero exit code')
-        .argParser(parseSeverity)
-        .default('high')
-        .env('CHAPERONE_FAIL_ON'),
-    )
-    .addOption(
-      new Option('--output <file>', 'write the report to a file instead of stdout').env(
-        'CHAPERONE_OUTPUT',
-      ),
-    )
-    .option('--no-color', 'disable colored console output')
-    .option('--only <ids>', 'run only the listed check IDs (comma-separated)', parseCheckIdList)
-    .option('--skip <ids>', 'skip the listed check IDs (comma-separated)', parseCheckIdList)
-    .addOption(
-      new Option(
-        '--only-category <categories>',
-        `only display findings in these categories, comma-separated (${CHECK_CATEGORIES.join('|')}) — a display filter, doesn't change which checks run or --fail-on`,
-      )
-        .argParser(parseCategoryList)
-        .env('CHAPERONE_ONLY_CATEGORY'),
-    )
-    .addOption(
-      new Option(
-        '--skip-category <categories>',
+const SCAN_COMMAND: CommandSpec = {
+  name: 'scan',
+  summary: 'Scan an agent installation and report security findings',
+  args: [
+    {
+      name: 'path',
+      required: false,
+      description:
+        'agent root/config directory to scan (default: the current directory if it holds an agent install, otherwise the known default locations; MCP and Claude Code configs in the current directory are found either way)',
+    },
+  ],
+  options: [
+    {
+      name: 'format',
+      value: '<format>',
+      description: `output format (${REPORT_FORMATS.join('|')})`,
+      parse: parseFormat,
+      default: 'console',
+      env: 'CHAPERONE_FORMAT',
+    },
+    {
+      name: 'fail-on',
+      value: '<severity>',
+      description: 'minimum severity for a non-zero exit code',
+      parse: parseSeverity,
+      default: 'high',
+      env: 'CHAPERONE_FAIL_ON',
+    },
+    {
+      name: 'output',
+      value: '<file>',
+      description: 'write the report to a file instead of stdout',
+      env: 'CHAPERONE_OUTPUT',
+    },
+    { name: 'no-color', description: 'disable colored console output' },
+    {
+      name: 'only',
+      value: '<ids>',
+      description: 'run only the listed check IDs (comma-separated)',
+      parse: parseCheckIdList,
+    },
+    {
+      name: 'skip',
+      value: '<ids>',
+      description: 'skip the listed check IDs (comma-separated)',
+      parse: parseCheckIdList,
+    },
+    {
+      name: 'only-category',
+      value: '<categories>',
+      description: `only display findings in these categories, comma-separated (${CHECK_CATEGORIES.join('|')}) — a display filter, doesn't change which checks run or --fail-on`,
+      parse: parseCategoryList,
+      env: 'CHAPERONE_ONLY_CATEGORY',
+    },
+    {
+      name: 'skip-category',
+      value: '<categories>',
+      description:
         'hide findings in these categories, comma-separated — a display filter, same caveat as --only-category',
-      )
-        .argParser(parseCategoryList)
-        .env('CHAPERONE_SKIP_CATEGORY'),
-    )
-    .addOption(
-      new Option(
-        '--min-severity <severity>',
+      parse: parseCategoryList,
+      env: 'CHAPERONE_SKIP_CATEGORY',
+    },
+    {
+      name: 'min-severity',
+      value: '<severity>',
+      description:
         'only display findings at or above this severity — a display filter, distinct from --fail-on (which always evaluates every finding)',
-      )
-        .argParser(parseSeverity)
-        .env('CHAPERONE_MIN_SEVERITY'),
-    )
-    .addOption(
-      new Option(
-        '--quiet',
-        'print one compact line per finding (id + severity) instead of full detail',
-      ).conflicts('summaryOnly'),
-    )
-    .addOption(
-      new Option(
-        '--summary-only',
-        'print only the summary line and posture score, no findings',
-      ).conflicts('quiet'),
-    )
-    .addOption(
-      new Option(
-        '--config <file>',
-        `suppression/override config file (default: ./${DEFAULT_CONFIG_FILENAME} if present) — severityOverrides, ignore (with expires), disabledChecks, scoreWeights`,
-      ).env('CHAPERONE_CONFIG'),
-    )
-    .addOption(
-      new Option(
-        '--vuln-db <file>',
+      parse: parseSeverity,
+      env: 'CHAPERONE_MIN_SEVERITY',
+    },
+    {
+      name: 'quiet',
+      description: 'print one compact line per finding (id + severity) instead of full detail',
+    },
+    {
+      name: 'summary-only',
+      description: 'print only the summary line and posture score, no findings',
+    },
+    {
+      name: 'config',
+      value: '<file>',
+      description: `suppression/override config file (default: ./${DEFAULT_CONFIG_FILENAME} if present) — severityOverrides, ignore (with expires), disabledChecks, scoreWeights`,
+      env: 'CHAPERONE_CONFIG',
+    },
+    {
+      name: 'vuln-db',
+      value: '<file>',
+      description:
         'an OSV JSON export (array of records, or {"vulns": [...]}) to match dependencies against, in addition to the bundled offline snapshot — read locally, never fetched',
-      ).env('CHAPERONE_VULN_DB'),
-    )
-    .addOption(
-      new Option(
-        '--baseline <file>',
+      env: 'CHAPERONE_VULN_DB',
+    },
+    {
+      name: 'baseline',
+      value: '<file>',
+      description:
         'a prior JSON report (chaperone scan --format json --output <file>) — report only findings new since then',
-      ).env('CHAPERONE_BASELINE'),
-    )
-    .addOption(
-      new Option(
-        '--profile <profile>',
-        `discovery profile (${DISCOVERY_PROFILES.join('|')}) — 'default' is the documented Clawdbot/Moltbot/OpenClaw-style format, 'mcp' reads an MCP server config (.mcp.json, .vscode/mcp.json, claude_desktop_config.json, ...), 'claude-code' reads Claude Code's .claude/settings*.json and .mcp.json`,
-      )
-        .argParser(parseProfile)
-        .env('CHAPERONE_PROFILE'),
-    )
-    .addOption(
-      new Option(
-        '--all <pattern>',
-        `scan every immediate subdirectory of a parent (\`~/agents/*\` — quote it so your shell doesn't expand it first), producing one aggregate report; a pattern with no trailing /* is a single directory`,
-      )
-        .env('CHAPERONE_ALL')
-        .conflicts('docker'),
-    )
-    .addOption(
-      new Option(
-        '--docker <container[:path]>',
-        "scan a container's filesystem via `docker cp` (read-only; path defaults to the container root)",
-      )
-        .env('CHAPERONE_DOCKER')
-        .conflicts('all'),
-    )
-    .option(
-      '--plugin <path>',
-      'load a third-party check module (repeatable) — arbitrary code, full AgentModel access, no sandboxing; only load ones you trust',
-      (value: string, previous: string[]) => [...previous, value],
-      [] as string[],
-    )
-    .action((targetPath: string | undefined, options: ScanCommandOptions, command: Command) => {
-      // Everything below is wrapped so an unexpected bug (e.g. a reporter
-      // throwing on some edge-case input) can never be mistaken for
-      // "findings met --fail-on" — both would otherwise exit 1
-      // indistinguishably to a CI pipeline reading only the exit code.
-      // command.error() calls (unknown check ID, empty --only/--skip
-      // result, the --output write failure below) are unaffected: without
-      // .exitOverride() configured, commander calls process.exit()
-      // directly rather than throwing, so they never reach this catch.
-      try {
-        let rcConfig;
-        try {
-          rcConfig = loadChaperoneConfig(options.config).config;
-        } catch (err) {
-          command.error(errorMessage(err));
-        }
+      env: 'CHAPERONE_BASELINE',
+    },
+    {
+      name: 'profile',
+      value: '<profile>',
+      description: `discovery profile (${DISCOVERY_PROFILES.join('|')}) — 'default' is the documented Clawdbot/Moltbot/OpenClaw-style format, 'mcp' reads an MCP server config (.mcp.json, .vscode/mcp.json, claude_desktop_config.json, ...), 'claude-code' reads Claude Code's .claude/settings*.json and .mcp.json`,
+      parse: parseProfile,
+      env: 'CHAPERONE_PROFILE',
+    },
+    {
+      name: 'all',
+      value: '<pattern>',
+      description:
+        "scan every immediate subdirectory of a parent (`~/agents/*` — quote it so your shell doesn't expand it first), producing one aggregate report; a pattern with no trailing /* is a single directory",
+      env: 'CHAPERONE_ALL',
+    },
+    {
+      name: 'plugin',
+      value: '<path>',
+      description:
+        'load a third-party check module (repeatable) — arbitrary code, full AgentModel access, no sandboxing; only load ones you trust',
+      repeatable: true,
+    },
+  ],
+  conflicts: [['quiet', 'summary-only']],
+};
 
-        // Plugin system (improvement_plan.md 3.13) — a plugin is
-        // arbitrary code with full AgentModel access, no sandboxing
-        // (see engine/pluginLoader.ts's own doc comment). Entirely
-        // opt-in: nothing is ever loaded without the user naming it
-        // explicitly, via --plugin and/or .chaperonerc.json's `plugins`
-        // array (merged, config-file entries first).
-        const pluginPaths = [...(rcConfig.plugins ?? []), ...(options.plugin ?? [])];
-        let checks: Check[];
-        try {
-          const pluginChecks = loadPlugins(pluginPaths);
-          if (pluginPaths.length > 0) {
-            console.error(
-              `chaperone: warning: loaded ${String(pluginPaths.length)} plugin${pluginPaths.length === 1 ? '' : 's'} (${pluginPaths.join(', ')}) — plugins run with full access and no sandboxing; only load ones you trust.`,
-            );
-          }
-          checks = mergeChecks(ALL_CHECKS, pluginChecks);
-        } catch (err) {
-          command.error(errorMessage(err));
-        }
+const INIT_COMMAND: CommandSpec = {
+  name: 'init',
+  summary: 'Write a starter .chaperonerc.json with every option explained (never overwrites)',
+  args: [
+    {
+      name: 'dir',
+      required: false,
+      description: 'directory to write .chaperonerc.json into (default: current directory)',
+    },
+  ],
+  options: [],
+};
 
-        const knownIds = new Set(checks.map((check) => check.id));
+const CHECKS_COMMAND: CommandSpec = {
+  name: 'checks',
+  summary: 'List all available checks (id, title, severity)',
+  args: [],
+  options: [],
+};
 
-        // Extra advisory data for CHAP-SUP-003/007 (PROPOSED_FIXES.md 3.5).
-        resetVulnDb();
-        if (options.vulnDb !== undefined) {
-          try {
-            loadVulnDbFile(options.vulnDb);
-          } catch (err) {
-            command.error(`Could not load --vuln-db '${options.vulnDb}': ${errorMessage(err)}`);
-          }
-        }
+const EXPLAIN_COMMAND: CommandSpec = {
+  name: 'explain',
+  summary: 'Print full detail (detects, heuristic, remediation) for one check',
+  args: [
+    {
+      name: 'check-id',
+      required: true,
+      description: 'a check ID, e.g. CHAP-SEC-001 (see `chaperone checks`)',
+    },
+  ],
+  options: [],
+};
 
-        let baseline: ScanReport | undefined;
-        if (options.baseline !== undefined) {
-          try {
-            baseline = loadBaseline(options.baseline);
-          } catch (err) {
-            command.error(errorMessage(err));
-          }
-        }
+const FIX_COMMAND: CommandSpec = {
+  name: 'fix',
+  summary: "Guided remediation for one check's findings (or all of them with --all)",
+  description:
+    "Guided remediation for one check's findings (or all of them with --all). Always prints the proposed change; only writes with --write, which itself requires --dry-run.",
+  args: [
+    {
+      name: 'check-id',
+      required: false,
+      description:
+        'a check ID with a working fixer (omit with --all to preview every available fix)',
+    },
+    {
+      name: 'path',
+      required: false,
+      description: 'agent root/config directory to fix (same resolution as `scan`)',
+    },
+  ],
+  options: [
+    {
+      name: 'dry-run',
+      description:
+        'print the proposed change without writing anything (this already happens by default — explicit for clarity/scripting)',
+    },
+    {
+      name: 'write',
+      description:
+        'apply the fix — requires --dry-run to also be passed, so the change is always shown immediately before anything is written',
+    },
+    { name: 'all', description: 'plan every available fixer against one scan' },
+    {
+      name: 'write-env',
+      description:
+        'CHAP-SEC-001: also move the literal secret values into a 0600 .env file in the install root (and .gitignore it), so nothing is lost',
+    },
+  ],
+};
 
-        // disabledChecks (improvement_plan.md 3.4) feeds the same --skip
-        // mechanism a check-ID typo on the command line already goes
-        // through, so an unknown ID here is validated identically.
-        const disabledChecks = rcConfig.disabledChecks ?? [];
-        if (disabledChecks.length > 0) {
-          options.skip = [...(options.skip ?? []), ...disabledChecks];
-        }
+const VERSION_COMMAND: CommandSpec = {
+  name: 'version',
+  summary: 'Print version',
+  args: [],
+  options: [],
+};
 
-        // CHAP-SEC-007 compares config references with Chaperone's own
-        // environment, which in CI is the runner's, not the agent's
-        // (PROPOSED_FIXES.md 7.4.5). Skipped there unless asked for by
-        // name with --only.
-        if (isCiEnvironment(process.env) && !(options.only ?? []).includes(ENV_CHECK_ID)) {
-          options.skip = [...(options.skip ?? []), ENV_CHECK_ID];
-          options.ciSkippedEnvCheck = true;
-        }
+/** Every command, in the order `chaperone --help` lists them. */
+export const COMMANDS: readonly CommandSpec[] = [
+  SCAN_COMMAND,
+  INIT_COMMAND,
+  CHECKS_COMMAND,
+  EXPLAIN_COMMAND,
+  FIX_COMMAND,
+  VERSION_COMMAND,
+];
 
-        for (const id of [...(options.only ?? []), ...(options.skip ?? [])]) {
-          if (!knownIds.has(id)) {
-            command.error(
-              `Unknown check ID: ${id}. Run \`chaperone checks\` to see available check IDs.`,
-            );
-          }
-        }
+/**
+ * Commands and options removed in 0.7.0 (ROADMAP.md), each with what to
+ * use instead, so an old script fails with directions rather than a bare
+ * "unknown" error.
+ */
+const REMOVED_COMMANDS: Readonly<Record<string, string>> = {
+  'check-update':
+    "'chaperone check-update' was removed in 0.7.0, so no Chaperone command makes a network call. Run: npm outdated -g @alpay_altuntas/chaperone",
+};
+const REMOVED_SCAN_OPTIONS: Readonly<Record<string, string>> = {
+  docker:
+    "'--docker' was removed in 0.7.0, so Chaperone never starts another process. Copy the files out and scan the copy: docker cp <container>:<path> ./agent-copy && chaperone scan ./agent-copy",
+};
 
-        // Resolves the target(s) to scan: --docker (one container,
-        // extracted read-only to a throwaway temp dir via `docker cp` —
-        // improvement_plan.md 3.3), --all (every immediate subdirectory
-        // of a parent — 3.2), or the ordinary single positional path.
-        // Mutually exclusive, enforced by the options' own .conflicts().
-        let dockerCleanup: (() => void) | undefined;
-        let targetSpecs: OneTargetSpec[];
-        if (options.docker !== undefined) {
-          try {
-            const { localDir, cleanup } = extractDockerSource(options.docker);
-            dockerCleanup = cleanup;
-            targetSpecs = [{ targetPath: localDir, displayTarget: `docker:${options.docker}` }];
-          } catch (err) {
-            command.error(errorMessage(err));
-          }
-        } else if (options.all !== undefined) {
-          let roots: string[];
-          try {
-            roots = expandAllPattern(options.all);
-          } catch (err) {
-            command.error(errorMessage(err));
-          }
-          if (roots.length === 0) {
-            command.error(`--all '${options.all}' matched no directories to scan.`);
-          }
-          targetSpecs = roots.map((root) => ({ targetPath: root }));
-        } else {
-          targetSpecs = [{ targetPath }];
-        }
+export function formatHelp(command?: string): string {
+  const spec = COMMANDS.find((c) => c.name === command);
+  return spec === undefined
+    ? formatProgramHelp(PROGRAM, DESCRIPTION, COMMANDS)
+    : formatCommandHelp(PROGRAM, spec);
+}
 
-        try {
-          const results = targetSpecs.map((spec) =>
-            scanOneTarget(spec, checks, options, command, rcConfig, baseline, knownIds),
-          );
+function scanAction(targetPath: string | undefined, options: ScanCommandOptions): void {
+  let rcConfig;
+  try {
+    rcConfig = loadChaperoneConfig(options.config).config;
+  } catch (err) {
+    throw new CliError(errorMessage(err));
+  }
 
-          const { output } = options;
-          // Colors are meant for an interactive terminal; force plain
-          // text before writing a saved report file (or when --no-color
-          // is passed) so a saved file isn't full of ANSI codes.
-          const colorEnabled = output !== undefined ? false : options.color;
-          const targetReports: TargetReport[] = results.map((r) => ({
-            findings: r.displayFindings,
-            metadata: r.metadata,
-          }));
-          const report = renderMultiTargetReport(options.format, targetReports, {
-            console: {
-              color: colorEnabled,
-              ...(options.quiet !== undefined ? { quiet: options.quiet } : {}),
-              ...(options.summaryOnly !== undefined ? { summaryOnly: options.summaryOnly } : {}),
-            },
-            ...(rcConfig.scoreWeights !== undefined ? { scoreWeights: rcConfig.scoreWeights } : {}),
-          });
+  // Plugin system (improvement_plan.md 3.13) — a plugin is arbitrary code
+  // with full AgentModel access, no sandboxing (see
+  // engine/pluginLoader.ts's own doc comment). Entirely opt-in: nothing is
+  // ever loaded without the user naming it explicitly, via --plugin and/or
+  // .chaperonerc.json's `plugins` array (merged, config-file entries
+  // first).
+  const pluginPaths = [...(rcConfig.plugins ?? []), ...(options.plugin ?? [])];
+  let checks: Check[];
+  try {
+    const pluginChecks = loadPlugins(pluginPaths);
+    if (pluginPaths.length > 0) {
+      console.error(
+        `chaperone: warning: loaded ${String(pluginPaths.length)} plugin${pluginPaths.length === 1 ? '' : 's'} (${pluginPaths.join(', ')}) — plugins run with full access and no sandboxing; only load ones you trust.`,
+      );
+    }
+    checks = mergeChecks(ALL_CHECKS, pluginChecks);
+  } catch (err) {
+    throw new CliError(errorMessage(err));
+  }
 
-          if (output !== undefined) {
-            try {
-              writeFileSync(output, report.endsWith('\n') ? report : `${report}\n`);
-            } catch (err) {
-              command.error(`Could not write report to '${output}': ${errorMessage(err)}`);
-            }
-          } else {
-            console.log(report);
-          }
+  const knownIds = new Set(checks.map((check) => check.id));
 
-          // A scan that never located an installation is treated the
-          // same as hitting the fail-on threshold — automation should
-          // never read a "nothing was scanned" run as a silent pass. A
-          // batch (--all) run fails if ANY target does.
-          const failed = results.some(
-            (r) =>
-              !r.targetRootResolved ||
-              r.findings.some((finding) =>
-                severityMeetsThreshold(finding.severity, options.failOn),
-              ),
-          );
-          if (failed) {
-            process.exitCode = 1;
-          }
-        } finally {
-          dockerCleanup?.();
-        }
-      } catch (err) {
-        console.error(`chaperone: unexpected error: ${errorMessage(err)}`);
-        process.exitCode = 2;
+  // Extra advisory data for CHAP-SUP-003/007 (PROPOSED_FIXES.md 3.5).
+  resetVulnDb();
+  if (options.vulnDb !== undefined) {
+    try {
+      loadVulnDbFile(options.vulnDb);
+    } catch (err) {
+      throw new CliError(`Could not load --vuln-db '${options.vulnDb}': ${errorMessage(err)}`);
+    }
+  }
+
+  let baseline: ScanReport | undefined;
+  if (options.baseline !== undefined) {
+    try {
+      baseline = loadBaseline(options.baseline);
+    } catch (err) {
+      throw new CliError(errorMessage(err));
+    }
+  }
+
+  // disabledChecks (improvement_plan.md 3.4) feeds the same --skip
+  // mechanism a check-ID typo on the command line already goes through,
+  // so an unknown ID here is validated identically.
+  const disabledChecks = rcConfig.disabledChecks ?? [];
+  if (disabledChecks.length > 0) {
+    options.skip = [...(options.skip ?? []), ...disabledChecks];
+  }
+
+  // CHAP-SEC-007 compares config references with Chaperone's own
+  // environment, which in CI is the runner's, not the agent's
+  // (PROPOSED_FIXES.md 7.4.5). Skipped there unless asked for by name
+  // with --only.
+  if (isCiEnvironment(process.env) && !(options.only ?? []).includes(ENV_CHECK_ID)) {
+    options.skip = [...(options.skip ?? []), ENV_CHECK_ID];
+    options.ciSkippedEnvCheck = true;
+  }
+
+  for (const id of [...(options.only ?? []), ...(options.skip ?? [])]) {
+    if (!knownIds.has(id)) {
+      throw new CliError(
+        `Unknown check ID: ${id}. Run \`chaperone checks\` to see available check IDs.`,
+      );
+    }
+  }
+
+  // Resolves the target(s) to scan: --all (every immediate subdirectory
+  // of a parent — improvement_plan.md 3.2), or the ordinary single
+  // positional path.
+  let targetSpecs: OneTargetSpec[];
+  if (options.all !== undefined) {
+    let roots: string[];
+    try {
+      roots = expandAllPattern(options.all);
+    } catch (err) {
+      throw new CliError(errorMessage(err));
+    }
+    if (roots.length === 0) {
+      throw new CliError(`--all '${options.all}' matched no directories to scan.`);
+    }
+    targetSpecs = roots.map((root) => ({ targetPath: root }));
+  } else {
+    targetSpecs = [{ targetPath: targetPath ?? defaultTarget() }];
+  }
+
+  const results = targetSpecs.map((spec) =>
+    scanOneTarget(spec, checks, options, rcConfig, baseline, knownIds),
+  );
+
+  const { output } = options;
+  // Colors are meant for an interactive terminal; force plain text before
+  // writing a saved report file (or when --no-color is passed) so a saved
+  // file isn't full of ANSI codes.
+  const colorEnabled = output !== undefined ? false : options.color;
+  const targetReports: TargetReport[] = results.map((r) => ({
+    findings: r.displayFindings,
+    metadata: r.metadata,
+  }));
+  const report = renderMultiTargetReport(options.format, targetReports, {
+    console: {
+      color: colorEnabled,
+      ...(options.quiet !== undefined ? { quiet: options.quiet } : {}),
+      ...(options.summaryOnly !== undefined ? { summaryOnly: options.summaryOnly } : {}),
+    },
+    ...(rcConfig.scoreWeights !== undefined ? { scoreWeights: rcConfig.scoreWeights } : {}),
+  });
+
+  if (output !== undefined) {
+    try {
+      writeFileSync(output, report.endsWith('\n') ? report : `${report}\n`);
+    } catch (err) {
+      throw new CliError(`Could not write report to '${output}': ${errorMessage(err)}`);
+    }
+  } else {
+    console.log(report);
+  }
+
+  // A scan that never located an installation is treated the same as
+  // hitting the fail-on threshold — automation should never read a
+  // "nothing was scanned" run as a silent pass. A batch (--all) run fails
+  // if ANY target does.
+  const failed = results.some(
+    (r) =>
+      !r.targetRootResolved ||
+      r.findings.some((finding) => severityMeetsThreshold(finding.severity, options.failOn)),
+  );
+  if (failed) {
+    process.exitCode = 1;
+  }
+}
+
+interface FixCommandOptions {
+  dryRun?: boolean;
+  write?: boolean;
+  all?: boolean;
+  writeEnv?: boolean;
+}
+
+// Guided remediation (improvement_plan.md 3.14/Phase 22) — a SEPARATE
+// command, deliberately, from `scan` (never run during it), so "scan found
+// this" and "fix changed this" can never be confused. `fix` is the one
+// place in this codebase that writes to the target install at all, and
+// only when --write is explicitly passed alongside --dry-run.
+function fixAction(
+  checkIdArg: string | undefined,
+  pathArg: string | undefined,
+  options: FixCommandOptions,
+): void {
+  // With --all, a single positional argument is the path.
+  const checkId = options.all === true ? undefined : checkIdArg;
+  const targetPath = (options.all === true ? (pathArg ?? checkIdArg) : pathArg) ?? defaultTarget();
+  const available = FIXERS.map((f) => f.checkId).join(', ');
+  if (checkId === undefined && options.all !== true) {
+    throw new CliError(`Pass a check ID or --all. Fixers available for: ${available}.`);
+  }
+  const fixers = checkId === undefined ? FIXERS : FIXERS.filter((f) => f.checkId === checkId);
+  if (fixers.length === 0) {
+    throw new CliError(
+      `No fixer available for '${checkId ?? ''}'. Currently available: ${available}.`,
+    );
+  }
+
+  if (options.write === true && options.dryRun !== true) {
+    throw new CliError(
+      `--write requires --dry-run to also be passed, so the proposed change is always shown immediately before anything is written. Run: chaperone fix ${checkId ?? '--all'}${targetPath !== undefined ? ` ${targetPath}` : ''} --dry-run --write`,
+    );
+  }
+
+  const { model, targetRootResolved } = discoverAgent(
+    targetPath === undefined ? {} : { targetPath },
+  );
+  if (!targetRootResolved) {
+    throw new CliError(
+      `Could not locate an installation to fix. Pass an explicit path: chaperone fix ${checkId ?? '--all'} <path>`,
+    );
+  }
+
+  const fixOptions = options.writeEnv === true ? { writeEnv: true } : {};
+  const plans = fixers
+    .map((fixer) => fixer.plan(model, fixOptions))
+    .filter((plan): plan is FixPlan => plan !== null);
+  if (plans.length === 0) {
+    console.log(
+      `Nothing to fix for ${checkId ?? 'any check with a fixer'} in ${model.targetRoot} — no matching findings (run \`chaperone scan\` first to confirm what's there).`,
+    );
+    return;
+  }
+
+  console.log(plans.map(renderFixPlan).join('\n\n'));
+
+  if (options.write === true) {
+    for (const plan of plans) {
+      for (const line of applyFixPlan(plan)) {
+        console.log(line);
       }
-    });
+    }
+  } else {
+    console.log(
+      '\n(dry run — nothing written. Re-run with --dry-run --write once you have reviewed this.)',
+    );
+  }
+}
 
-  program
-    .command('init')
-    .argument('[dir]', 'directory to write .chaperonerc.json into (default: current directory)')
-    .description('Write a starter .chaperonerc.json with every option explained (never overwrites)')
-    .action((dir: string | undefined, _options: unknown, command: Command) => {
-      try {
-        console.log(`Wrote ${writeStarterConfig(dir ?? process.cwd())}.`);
-      } catch (err) {
-        command.error(errorMessage(err));
+/** Parses a command's arguments and runs it. Throws CliError on a usage error. */
+function dispatch(args: readonly string[]): void {
+  const [first, ...rest] = args;
+  if (first === undefined || first === '-h' || first === '--help') {
+    console.log(formatHelp());
+    return;
+  }
+  if (first === '-V' || first === '--version') {
+    console.log(VERSION);
+    return;
+  }
+  if (first === 'help') {
+    const topic = rest[0];
+    if (topic !== undefined && !COMMANDS.some((c) => c.name === topic)) {
+      throw new CliError(`unknown command '${topic}'. Run \`chaperone --help\` to see commands.`);
+    }
+    console.log(formatHelp(topic));
+    return;
+  }
+
+  const spec = COMMANDS.find((c) => c.name === first);
+  if (spec === undefined) {
+    const removed = REMOVED_COMMANDS[first];
+    throw new CliError(
+      removed ??
+        (first.startsWith('-')
+          ? `unknown option '${first}'. Run \`chaperone --help\` to see commands.`
+          : `unknown command '${first}'. Run \`chaperone --help\` to see commands.`),
+    );
+  }
+  if (wantsHelp(rest)) {
+    console.log(formatHelp(spec.name));
+    return;
+  }
+  if (spec === SCAN_COMMAND) {
+    for (const token of rest) {
+      if (token === '--') {
+        break;
       }
-    });
+      const removed = REMOVED_SCAN_OPTIONS[token.replace(/^--/, '').split('=')[0] ?? ''];
+      if (token.startsWith('--') && removed !== undefined) {
+        throw new CliError(removed);
+      }
+    }
+  }
 
-  program
-    .command('checks')
-    .description('List all available checks (id, title, severity)')
-    .action(() => {
+  const { positionals, options } = parseCommand(spec, rest, process.env);
+  switch (spec.name) {
+    case 'scan': {
+      const { noColor, ...scanOptions } = options;
+      scanAction(positionals[0], {
+        ...(scanOptions as Omit<ScanCommandOptions, 'color'>),
+        color: noColor !== true,
+      });
+      return;
+    }
+    case 'init':
+      try {
+        console.log(`Wrote ${writeStarterConfig(positionals[0] ?? process.cwd())}.`);
+      } catch (err) {
+        throw new CliError(errorMessage(err));
+      }
+      return;
+    case 'checks':
       console.log(formatChecksList(ALL_CHECKS));
-    });
-
-  program
-    .command('explain')
-    .argument('<check-id>', 'a check ID, e.g. CHAP-SEC-001 (see `chaperone checks`)')
-    .description('Print full detail (detects, heuristic, remediation) for one check')
-    .action((checkId: string, _options: unknown, command: Command) => {
+      return;
+    case 'explain': {
+      const checkId = positionals[0] ?? '';
       const check = ALL_CHECKS.find((c) => c.id === checkId);
       if (check === undefined) {
-        command.error(
+        throw new CliError(
           `Unknown check ID: ${checkId}. Run \`chaperone checks\` to see available check IDs.`,
         );
       }
       console.log(formatCheckExplanation(check));
-    });
-
-  // Guided remediation (improvement_plan.md 3.14/Phase 22) — a SEPARATE
-  // command, deliberately, from `scan` (never run during it), so "scan
-  // found this" and "fix changed this" can never be confused. `scan`'s
-  // own read-only guardrail (§14, test/scan/noNetworkCalls.test.ts's
-  // sibling guarantee) is completely unaffected by this command
-  // existing — `fix` is the one place in this codebase that writes to
-  // the target install at all, and only when --write is explicitly
-  // passed alongside --dry-run.
-  program
-    .command('fix')
-    .argument(
-      '[check-id]',
-      'a check ID with a working fixer (omit with --all to preview every available fix)',
-    )
-    .argument('[path]', 'agent root/config directory to fix (same resolution as `scan`)')
-    .description(
-      "Guided remediation for one check's findings (or all of them with --all). Always prints the proposed change; only writes with --write, which itself requires --dry-run.",
-    )
-    .option(
-      '--dry-run',
-      'print the proposed change without writing anything (this already happens by default — explicit for clarity/scripting)',
-    )
-    .option(
-      '--write',
-      'apply the fix — requires --dry-run to also be passed, so the change is always shown immediately before anything is written',
-    )
-    .option('--all', 'plan every available fixer against one scan')
-    .option(
-      '--write-env',
-      'CHAP-SEC-001: also move the literal secret values into a 0600 .env file in the install root (and .gitignore it), so nothing is lost',
-    )
-    .action(
-      (
-        checkIdArg: string | undefined,
-        pathArg: string | undefined,
-        options: { dryRun?: boolean; write?: boolean; all?: boolean; writeEnv?: boolean },
-        command: Command,
-      ) => {
-        try {
-          // With --all, a single positional argument is the path.
-          const checkId = options.all === true ? undefined : checkIdArg;
-          const targetPath = options.all === true ? (pathArg ?? checkIdArg) : pathArg;
-          const available = FIXERS.map((f) => f.checkId).join(', ');
-          if (checkId === undefined && options.all !== true) {
-            command.error(`Pass a check ID or --all. Fixers available for: ${available}.`);
-          }
-          const fixers =
-            checkId === undefined ? FIXERS : FIXERS.filter((f) => f.checkId === checkId);
-          if (fixers.length === 0) {
-            command.error(
-              `No fixer available for '${checkId ?? ''}'. Currently available: ${available}.`,
-            );
-          }
-
-          if (options.write === true && options.dryRun !== true) {
-            command.error(
-              `--write requires --dry-run to also be passed, so the proposed change is always shown immediately before anything is written. Run: chaperone fix ${checkId ?? '--all'}${targetPath !== undefined ? ` ${targetPath}` : ''} --dry-run --write`,
-            );
-          }
-
-          const { model, targetRootResolved } = discoverAgent(
-            targetPath === undefined ? {} : { targetPath },
-          );
-          if (!targetRootResolved) {
-            command.error(
-              `Could not locate an installation to fix. Pass an explicit path: chaperone fix ${checkId ?? '--all'} <path>`,
-            );
-          }
-
-          const fixOptions = options.writeEnv === true ? { writeEnv: true } : {};
-          const plans = fixers
-            .map((fixer) => fixer.plan(model, fixOptions))
-            .filter((plan): plan is FixPlan => plan !== null);
-          if (plans.length === 0) {
-            console.log(
-              `Nothing to fix for ${checkId ?? 'any check with a fixer'} in ${model.targetRoot} — no matching findings (run \`chaperone scan\` first to confirm what's there).`,
-            );
-            return;
-          }
-
-          console.log(plans.map(renderFixPlan).join('\n\n'));
-
-          if (options.write === true) {
-            for (const plan of plans) {
-              for (const line of applyFixPlan(plan)) {
-                console.log(line);
-              }
-            }
-          } else {
-            console.log(
-              '\n(dry run — nothing written. Re-run with --dry-run --write once you have reviewed this.)',
-            );
-          }
-        } catch (err) {
-          console.error(`chaperone: unexpected error: ${errorMessage(err)}`);
-          process.exitCode = 2;
-        }
-      },
-    );
-
-  // Alongside the built-in -V/--version flag (from .version() above) — §10
-  // lists `chaperone version` as its own subcommand too.
-  program
-    .command('version')
-    .description('Print version')
-    .action(() => {
+      return;
+    }
+    case 'fix':
+      fixAction(positionals[0], positionals[1], options);
+      return;
+    case 'version':
       console.log(VERSION);
-    });
-
-  // Opt-in update check (improvement_plan.md 3.15/Phase 24) — a
-  // separate, manually-invoked subcommand (chosen over the plan's own
-  // illustrative `--check-update` flag syntax, for consistency with
-  // every other top-level utility action in this CLI — version/checks/
-  // explain/fix are all subcommands, none is a bare root-level flag).
-  // Never run implicitly by `scan` or any other command, never on by
-  // default — see DECISIONS.md, Phase 24. The one async subcommand
-  // action in this CLI (a real network call can't be done
-  // synchronously) — deliberately NOT converted the whole program to
-  // `parseAsync()`/an async `run()` for it, the same reasoning Phase 21
-  // applied to plugin loading: Node's event loop naturally stays alive
-  // until the fetch settles, so `program.parse()`'s existing
-  // fire-and-forget synchronous call still completes correctly; only
-  // this one command needed to change, not the whole CLI's sync
-  // contract every other test relies on.
-  program
-    .command('check-update')
-    .description(
-      'Check the npm registry for a newer published version (opt-in only — never run automatically)',
-    )
-    .action(() => {
-      void checkForUpdate().then((result) => {
-        console.log(renderUpdateCheckResult(result));
-      });
-    });
-
-  return program;
+      return;
+  }
 }
 
+/**
+ * Runs the CLI. Exit codes: 0 when nothing meets --fail-on; 1 when
+ * something does, when no installation was found, or on a usage error
+ * (printed as `error: ...`); 2 on an unexpected internal error, so a bug
+ * is never mistaken for "findings met --fail-on".
+ */
 export function run(argv: readonly string[]): void {
-  const program = buildProgram();
-
-  // Bare invocation shows usage rather than doing nothing silently.
-  if (argv.length === 2) {
-    program.outputHelp();
-    return;
+  try {
+    dispatch(argv.slice(2));
+  } catch (err) {
+    if (err instanceof CliError) {
+      process.stderr.write(`error: ${err.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    console.error(`chaperone: unexpected error: ${errorMessage(err)}`);
+    process.exitCode = 2;
   }
-
-  program.parse(argv);
 }
 
 /**

@@ -11,6 +11,7 @@ export const chapObs003NoKillSwitch: Check = {
   severity: 'low',
   category: 'observability',
   appliesToProfiles: ['default'],
+  appliesToConfig: ['chaperone'],
   owasp: OWASP,
   detects: 'No documented quick way to stop the agent and revoke its access.',
   heuristic:

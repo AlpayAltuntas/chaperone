@@ -1,5 +1,11 @@
 import type { DiscoveryProfile } from '../discovery/index.js';
-import type { AgentModel, CheckCategory, Finding, Severity } from '../model/types.js';
+import type {
+  AgentModel,
+  CheckCategory,
+  ConfigDialect,
+  Finding,
+  Severity,
+} from '../model/types.js';
 
 /**
  * A single security check: a pure function over the discovered AgentModel.
@@ -32,5 +38,19 @@ export interface Check {
    * applicable there instead of running it (PROPOSED_FIXES.md 2.8).
    */
   appliesToProfiles?: readonly DiscoveryProfile[];
+  /**
+   * Config formats this check is meaningful for; omitted means all. A
+   * check reading Chaperone's own convention keys (`trust.*`,
+   * `logging.*`) declares `['chaperone']`, so an OpenClaw config, which
+   * has none of them, gets "not applicable" rather than a false finding.
+   */
+  appliesToConfig?: readonly ConfigDialect[];
+  /**
+   * The plugin API version this check was written against (see
+   * docs/STABILITY.md). Optional; omitted means 1. A plugin declaring a
+   * version this Chaperone doesn't support is refused at load time
+   * instead of failing in some less obvious way during the scan.
+   */
+  apiVersion?: number;
   run(model: AgentModel): Finding[];
 }

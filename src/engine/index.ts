@@ -16,6 +16,8 @@ export interface RunChecksResult {
   checksSkipped: string[];
   /** Checks not run because they don't apply to `options.profile` — distinct from user-requested --only/--skip exclusions. */
   checksNotApplicable: string[];
+  /** Checks not run because they don't apply to the config's format (`model.config.dialect`). */
+  checksNotApplicableToConfig: string[];
   internalErrors: Array<{ checkId: string; message: string }>;
 }
 
@@ -36,6 +38,8 @@ export function runChecks(
   const checksRun: string[] = [];
   const checksSkipped: string[] = [];
   const checksNotApplicable: string[] = [];
+  const checksNotApplicableToConfig: string[] = [];
+  const dialect = model.config.dialect ?? 'chaperone';
   const internalErrors: Array<{ checkId: string; message: string }> = [];
   // Every check, built-in or plugin, sees the same read-only copy: one
   // check can't change what another sees (PROPOSED_FIXES.md 4.4).
@@ -52,6 +56,14 @@ export function runChecks(
       !check.appliesToProfiles.includes(options.profile)
     ) {
       checksNotApplicable.push(check.id);
+      continue;
+    }
+    if (
+      model.config.path !== null &&
+      check.appliesToConfig !== undefined &&
+      !check.appliesToConfig.includes(dialect)
+    ) {
+      checksNotApplicableToConfig.push(check.id);
       continue;
     }
 
@@ -71,12 +83,19 @@ export function runChecks(
         message: `This check failed to run and was skipped: ${message}`,
         location: { filePath: null, line: null, detail: null },
         remediation:
-          'This is a bug in Chaperone itself; please report it with the scan target (sanitized) that triggered it.',
+          'This is a bug in the check: in Chaperone for a built-in check, in the plugin for a plugin check. Please report it to them with the scan target (sanitized) that triggered it.',
       });
     }
   }
 
-  return { findings, checksRun, checksSkipped, checksNotApplicable, internalErrors };
+  return {
+    findings,
+    checksRun,
+    checksSkipped,
+    checksNotApplicable,
+    checksNotApplicableToConfig,
+    internalErrors,
+  };
 }
 
 /**

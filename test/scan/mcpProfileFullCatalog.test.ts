@@ -51,9 +51,10 @@ describe('mcp profile full catalog — mcp-vulnerable (chmod 644: readable)', ()
     // profile (no logging configured, no kill-switch file at the
     // target root); everything channel/gateway/trust/capability-shaped
     // correctly stays silent (see DECISIONS.md, Phase 17).
+    // CHAP-SEC-003 reads POSIX modes, which Windows doesn't have.
     expect(countByCheckId(findings)).toEqual({
       'CHAP-SEC-001': 1,
-      'CHAP-SEC-003': 1,
+      ...(process.platform === 'win32' ? {} : { 'CHAP-SEC-003': 1 }),
       'CHAP-SUP-001': 1,
       'CHAP-OBS-001': 1,
       'CHAP-OBS-003': 1,

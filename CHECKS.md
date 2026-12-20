@@ -1,8 +1,8 @@
 # Chaperone check catalog
 
 This catalog lists every check Chaperone implements — the original set
-from `instruction.md` §7 (v1 Phase 3), plus checks added since via
-`improvement_plan.md`'s implementation plan. **Generated from the
+from the original build specification (v1 Phase 3), plus checks added
+since (see `docs/history/` and `DECISIONS.md`). **Generated from the
 `ALL_CHECKS` registry** (`src/checks/index.ts`) by `npm run
 docs:checks` — do not hand-edit; CI (`npm run docs:checks:check`) fails
 the build if this file is stale relative to the registry.
@@ -203,6 +203,26 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Heuristic:** A bare `WebFetch` allow rule, or `WebFetch(domain:*)`. A domain-scoped rule (`WebFetch(domain:example.com)`, `WebFetch(domain:*.example.com)`) is fine.
 - **Remediation:** Allow only the domains the project needs, e.g. `WebFetch(domain:docs.example.com)`. Fetched pages are untrusted input, so each new domain is a new prompt-injection source.
 
+### CHAP-AGY-009 — Host commands run without approval
+
+- **Severity:** High when set explicitly, Medium when left to the default, Critical when a channel is also open to anyone
+- **OWASP:** LLM08 — Excessive Agency
+- **Profiles:** `default` only
+- **Config formats:** OpenClaw `openclaw.json` only
+- **Detects:** OpenClaw's exec tool running host commands with no allowlist and no approval prompt.
+- **Heuristic:** In `openclaw.json`: `tools.exec.mode: "full"`, or `tools.exec.security: "full"` with `ask` other than "always" (High); or no mode/security set while exec runs on the gateway or a node (no `tools.exec.host: "sandbox"` and no `agents.defaults.sandbox.mode`), where the default is full with no prompts (Medium). Critical when CHAP-INJ-006 also finds a channel open to anyone. `tools.deny: ["exec"]` clears it. Per-agent overrides (`agents.entries.<id>.tools.exec`) and the approval allowlist in OpenClaw's state database aren't read.
+- **Remediation:** Set tools.exec.mode to "ask" (allowlisted commands run, anything else needs a person) or "allowlist", enable a sandbox (agents.defaults.sandbox.mode), or deny the tool with tools.deny: ["exec"].
+
+### CHAP-AGY-010 — Elevated mode open to any sender
+
+- **Severity:** Critical
+- **OWASP:** LLM08 — Excessive Agency
+- **Profiles:** `default` only
+- **Config formats:** OpenClaw `openclaw.json` only
+- **Detects:** OpenClaw elevated mode (host execution from a sandboxed agent) available to any sender.
+- **Heuristic:** In `openclaw.json`, `tools.elevated.enabled: true` and `"*"` in `tools.elevated.allowFrom.<provider>` or in an agent's `agents.entries.<id>.tools.elevated.allowFrom.<provider>` (unless that agent sets `enabled: false`).
+- **Remediation:** Replace "*" in tools.elevated.allowFrom with the specific sender IDs that may use elevated mode, or set tools.elevated.enabled to false.
+
 ## Category C — Supply chain & skill provenance
 
 ### CHAP-SUP-001 — Skill from an unverified source
@@ -286,6 +306,7 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Severity:** High
 - **OWASP:** LLM01 — Prompt Injection
 - **Profiles:** `default` only
+- **Config formats:** Chaperone's convention only
 - **Detects:** An active inbound message channel with no trust boundary separating untrusted content before it reaches the model.
 - **Heuristic:** At least one `channels.*.enabled` is `true` in config, and `trust.mark_untrusted_input` is not `true`.
 - **Remediation:** Mark untrusted inbound content explicitly, keep it separated from system instructions in the prompt, and filter it before forwarding to the model.
@@ -303,6 +324,7 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Severity:** High
 - **OWASP:** LLM01 — Prompt Injection / LLM08 — Excessive Agency
 - **Profiles:** `default` only
+- **Config formats:** Chaperone's convention only
 - **Detects:** Any inbound message being able to invoke any tool.
 - **Heuristic:** At least one channel is active and `trust.tool_allowlist` is empty or absent (same manifest-convention caveat as CHAP-AGY-003/004).
 - **Remediation:** Restrict which tools each channel/sender can invoke with an explicit allowlist.
@@ -312,6 +334,7 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Severity:** High
 - **OWASP:** LLM01 — Prompt Injection
 - **Profiles:** `default` only
+- **Config formats:** Chaperone's convention only
 - **Detects:** Config that auto-opens links or auto-runs commands found in inbound messages.
 - **Heuristic:** `trust.auto_execute_links` is `true`.
 - **Remediation:** Disable auto-execution of links/commands found in messages; require explicit confirmation instead.
@@ -321,9 +344,20 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Severity:** Medium
 - **OWASP:** LLM01 — Prompt Injection
 - **Profiles:** `default` only
+- **Config formats:** Chaperone's convention only
 - **Detects:** A non-empty global tool allowlist applied uniformly to a mix of public and private inbound channels, with no channel-specific restriction narrowing what a public (untrusted) channel can invoke.
 - **Heuristic:** At least two channels are enabled, the global `trust.tool_allowlist` is non-empty, at least one enabled channel is public (`channels.<name>.public` — missing defaults to `true`/untrusted, same conservative-default posture as CHAP-INJ-001) with no channel-specific `channels.<name>.tool_allowlist` override, and at least one enabled channel is private (`public: false`). Same manifest-convention caveat as CHAP-AGY-003/004 — no real schema exists for these example agents.
 - **Remediation:** Declare a channel-specific tool_allowlist for each public/untrusted channel, narrower than what private/admin-only channels are permitted to invoke.
+
+### CHAP-INJ-006 — Channel accepts messages from anyone
+
+- **Severity:** High for an open DM policy, Medium for an open group policy
+- **OWASP:** LLM01 — Prompt Injection
+- **Profiles:** `default` only
+- **Config formats:** OpenClaw `openclaw.json` only
+- **Detects:** An OpenClaw channel whose DMs or groups accept messages from any sender, so anyone can put text in front of the agent.
+- **Heuristic:** In `openclaw.json`, an enabled `channels.<provider>` (or one of its `accounts`) with `dmPolicy: "open"` (High), or an effective `groupPolicy: "open"`, including one inherited from `channels.defaults.groupPolicy` (Medium). Values per docs.openclaw.ai, checked 2026-12-20.
+- **Remediation:** Use dmPolicy "pairing" (the default) or "allowlist" with an explicit allowFrom, and groupPolicy "allowlist"; reserve "open" for channels whose every possible sender you trust.
 
 ## Category E — Exposure & network posture
 
@@ -358,6 +392,7 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Severity:** Medium
 - **OWASP:** LLM08-adjacent
 - **Profiles:** `default` only
+- **Config formats:** Chaperone's convention only
 - **Detects:** Tool invocations/actions that aren't logged.
 - **Heuristic:** `logging.audit.enabled` is not `true` (covers both an explicitly disabled audit log and no logging config at all).
 - **Remediation:** Enable an append-only audit log of every tool invocation/action the agent takes.
@@ -367,6 +402,7 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Severity:** Medium
 - **OWASP:** LLM06 — Sensitive Information Disclosure
 - **Profiles:** `default` only
+- **Config formats:** Chaperone's convention only
 - **Detects:** Log config that doesn't confirm secrets/message bodies are redacted.
 - **Heuristic:** Logging is configured and `logging.redact_secrets` is not `true`.
 - **Remediation:** Redact secrets and sensitive message content before logging, and restrict access to the log file.
@@ -376,6 +412,7 @@ genuinely hardened install's score or trip `--fail-on high` on its own
 - **Severity:** Low
 - **OWASP:** General
 - **Profiles:** `default` only
+- **Config formats:** Chaperone's convention only
 - **Detects:** No documented quick way to stop the agent and revoke its access.
 - **Heuristic:** None of `KILL_SWITCH.md`, `STOP.md`, `kill-switch.sh`, or `revoke.sh` exists at the install root — a documented, invented naming convention (no real spec exists for this); an install documenting a kill switch any other way won't be detected in v1.
 - **Remediation:** Document a kill switch (how to stop the agent) and a script or checklist to revoke/rotate its credentials.

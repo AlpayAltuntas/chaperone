@@ -5,6 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { discoverAgent } from '../../src/discovery/index.js';
 import { MCP_CONFIG_FILENAMES } from '../../src/discovery/mcpProfile.js';
 
+// POSIX file modes mean nothing on Windows: Node synthesizes them from
+// the read-only attribute, so Chaperone reports them as unknown there
+// (see test/discovery/permissions.test.ts) and these cases can't fire.
+const ON_WINDOWS = process.platform === 'win32';
+
 // Phase 17 (improvement_plan.md 3.1) — the 'mcp' discovery profile, a
 // real (not synthetic) config shape: the MCP server config format used
 // by Claude Desktop, Claude Code, and other MCP clients.
@@ -152,7 +157,7 @@ describe("discoverAgent — 'mcp' profile", () => {
     });
   });
 
-  it('reports the MCP config file permission fact, feeding CHAP-SEC-003', () => {
+  it.skipIf(ON_WINDOWS)('reports the MCP config file permission fact, feeding CHAP-SEC-003', () => {
     const configPath = path.join(dir, '.mcp.json');
     writeFileSync(
       configPath,

@@ -17,10 +17,19 @@ import { expandHome } from './pathUtils.js';
 // caller quotes the pattern (`--all '~/agents/*'`), which the CLI's own
 // help text says explicitly.
 
-/** Resolves `--all <pattern>` to the list of target root directories to scan. Throws if a trailing-`/*` pattern's parent directory can't be listed. */
-export function expandAllPattern(pattern: string): string[] {
+/**
+ * Resolves `--all <pattern>` to the list of target root directories to
+ * scan. Throws if a trailing-`/*` pattern's parent directory can't be
+ * listed. On Windows `\*` works too (`C:\agents\*`); elsewhere a
+ * backslash is an ordinary filename character, so only `/*` counts.
+ */
+export function expandAllPattern(
+  pattern: string,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
   const expanded = expandHome(pattern);
-  if (!expanded.endsWith('/*')) {
+  const wildcard = expanded.endsWith('/*') || (platform === 'win32' && expanded.endsWith('\\*'));
+  if (!wildcard) {
     return [path.resolve(expanded)];
   }
 

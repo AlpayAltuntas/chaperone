@@ -4,13 +4,11 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { run } from '../../src/cli.js';
 import { ScanReportSchema, type ScanReport } from '../../src/reporters/schema.js';
+import { writePortableInstall } from '../support/installs.js';
 
-// improvement_plan.md 3.5 (--baseline). As with the other cli.*.test.ts
-// files: only paths that don't call commander's command.error()/
-// process.exit() are exercised in-process. A missing/invalid --baseline
-// file goes through that same hard-error path and was verified manually
-// instead (see DECISIONS.md, Phase 15): `chaperone scan --baseline
-// nope.json` exits 1 with "baseline file not found: nope.json".
+// improvement_plan.md 3.5 (--baseline).
+// Usage errors (exit 1, `error: ...` on stderr) are tested in
+// test/cli.errors.test.ts.
 describe('cli scan — --baseline (in-process, non-throwing paths only)', () => {
   let logSpy: MockInstance<typeof console.log>;
   let dir: string;
@@ -94,7 +92,7 @@ describe('cli scan — --baseline (in-process, non-throwing paths only)', () => 
   });
 
   it('accepts a report saved via --output as a baseline file', () => {
-    const target = path.join('test', 'fixtures', 'clean-agent');
+    const target = writePortableInstall(dir);
     const outFile = path.join(dir, 'saved-report.json');
     run(['node', 'chaperone', 'scan', target, '--format', 'json', '--output', outFile]);
     const saved = JSON.parse(readFileSync(outFile, 'utf8')) as ScanReport;
