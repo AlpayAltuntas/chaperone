@@ -2638,3 +2638,20 @@ redis-store` quiet while catching `auth: xoxb-1234-…`. A
 - **No third-party action for opening PRs**: `git` and the preinstalled
   `gh` CLI do it, which keeps the dependency surface small.
 - **Never auto-merged.** A person reviews every data change.
+
+## 0.6.1 — Security patch (ROADMAP.md)
+
+- **Runtime and dev dependencies get different audit thresholds.** What
+  users install fails CI on any advisory (`--omit=dev --audit-level=low`):
+  a security scanner with a known-vulnerable runtime dependency undercuts
+  its own report, and Socket caps the Vulnerability score at 50 for one.
+  Dev tooling keeps `high`; a moderate advisory in a test runner shouldn't
+  block a release nobody installs it from.
+- **A daily scheduled audit, not only push-triggered.** zod's advisory was
+  published after the last push, so CI never saw it. The scheduled job
+  needs no secrets and writes nothing.
+- **Four moderate advisories left in Stryker's dependencies.** Stryker
+  10.2.0 (latest) pins `minimatch` 10.2.6 and pulls `qs` via
+  `typed-rest-client`. Forcing versions with `overrides` would test a
+  combination Stryker doesn't, for a non-blocking job that isn't shipped.
+  Revisit when Stryker updates.
