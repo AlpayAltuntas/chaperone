@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import { compareSeverity, SEVERITY_ORDER } from '../engine/severity.js';
 import type { Finding, FindingLocation, Severity } from '../model/types.js';
 import { ansi, detectColorSupport } from './ansi.js';
@@ -56,7 +58,10 @@ export function formatConsoleReport(
   const lines: string[] = [];
 
   lines.push(bold('Chaperone scan report'));
-  lines.push(`Target: ${metadata.target}${metadata.targetRootResolved ? '' : ' (not found)'}`);
+  const show = (p: string): string => displayPath(p, metadata.target);
+  lines.push(
+    `Target: ${tildify(metadata.target)}${metadata.targetRootResolved ? '' : ' (not found)'}`,
+  );
   const profileLabel = formatProfileLabel(metadata);
   if (profileLabel !== null) {
     lines.push(`Profile: ${profileLabel}`);
@@ -88,8 +93,14 @@ export function formatConsoleReport(
       const color = severityColor[severity];
       lines.push(color(`${SEVERITY_LABEL[severity]} (${group.length})`));
       lines.push('');
-      for (const finding of group) {
-        lines.push(...(quiet ? formatFindingQuiet(finding) : formatFinding(finding)));
+      if (quiet) {
+        for (const finding of group) {
+          lines.push(...formatFindingQuiet(finding));
+        }
+      } else {
+        for (const checkGroup of groupByCheck(group)) {
+          lines.push(...formatCheckGroup(checkGroup, show));
+        }
       }
       // formatFinding already ends each block with a blank line; quiet's
       // one-liner doesn't, so add the same separator here to keep spacing
@@ -104,7 +115,7 @@ export function formatConsoleReport(
     lines.push('');
     lines.push(yellow(`Skipped (${String(metadata.skipped.length)}):`));
     for (const entry of metadata.skipped) {
-      lines.push(`  - ${entry.path}: ${entry.reason}`);
+      lines.push(`  - ${show(entry.path)}: ${entry.reason}`);
     }
   }
 
@@ -114,28 +125,87 @@ export function formatConsoleReport(
   return lines.join('\n');
 }
 
-function formatFinding(finding: Finding): string[] {
-  const lines = [`  [${finding.checkId}] ${finding.title}`, `    ${finding.message}`];
-  const location = formatLocation(finding.location);
-  if (location !== null) {
-    lines.push(`    Location: ${location}`);
+/**
+ * One check's findings within a severity. A single finding prints as one
+ * block; several share one header, OWASP line, and (when identical)
+ * remediation, then list each finding with its location, so a check that
+ * fires on five skills doesn't repeat the same advice five times.
+ */
+function formatCheckGroup(group: readonly Finding[], show: (p: string) => string): string[] {
+  const first = group[0];
+  if (first === undefined) {
+    return [];
   }
-  lines.push(`    OWASP: ${finding.owasp}`);
-  lines.push(`    Remediation: ${finding.remediation}`);
+  if (group.length === 1) {
+    const lines = [`  [${first.checkId}] ${first.title}`, `    ${first.message}`];
+    const location = formatLocation(first.location, show);
+    if (location !== null) {
+      lines.push(`    Location: ${location}`);
+    }
+    lines.push(`    OWASP: ${first.owasp}`, `    Remediation: ${first.remediation}`, '');
+    return lines;
+  }
+  const sharedRemediation = group.every((f) => f.remediation === first.remediation);
+  const lines = [
+    `  [${first.checkId}] ${first.title} — ${String(group.length)} findings`,
+    `    OWASP: ${first.owasp}`,
+  ];
+  if (sharedRemediation) {
+    lines.push(`    Remediation: ${first.remediation}`);
+  }
+  for (const finding of group) {
+    lines.push(`    - ${finding.message}`);
+    const location = formatLocation(finding.location, show);
+    if (location !== null) {
+      lines.push(`      Location: ${location}`);
+    }
+    if (!sharedRemediation) {
+      lines.push(`      Remediation: ${finding.remediation}`);
+    }
+  }
   lines.push('');
   return lines;
+}
+
+/** Findings grouped by check ID, keeping the order each check first appears in. */
+function groupByCheck(findings: readonly Finding[]): Finding[][] {
+  const groups = new Map<string, Finding[]>();
+  for (const finding of findings) {
+    const group = groups.get(finding.checkId) ?? [];
+    group.push(finding);
+    groups.set(finding.checkId, group);
+  }
+  return [...groups.values()];
+}
+
+/** A path inside the scan target, relative to it; any other path with the home directory as `~`. */
+export function displayPath(filePath: string, target: string): string {
+  if (path.isAbsolute(filePath) && path.isAbsolute(target)) {
+    const relative = path.relative(target, filePath);
+    if (relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+      return relative;
+    }
+  }
+  return tildify(filePath);
+}
+
+function tildify(filePath: string): string {
+  const home = os.homedir();
+  if (home !== '' && (filePath === home || filePath.startsWith(home + path.sep))) {
+    return `~${filePath.slice(home.length)}`;
+  }
+  return filePath;
 }
 
 function formatFindingQuiet(finding: Finding): string[] {
   return [`  [${finding.checkId}] ${SEVERITY_LABEL[finding.severity]}`];
 }
 
-function formatLocation(location: FindingLocation): string | null {
+function formatLocation(location: FindingLocation, show: (p: string) => string): string | null {
   const parts: string[] = [];
   if (location.filePath !== null) {
-    parts.push(
-      location.line !== null ? `${location.filePath}:${String(location.line)}` : location.filePath,
-    );
+    const shown = show(location.filePath);
+    parts.push(location.line !== null ? `${shown}:${String(location.line)}` : shown);
   }
   if (location.detail !== null) {
     parts.push(`(${location.detail})`);

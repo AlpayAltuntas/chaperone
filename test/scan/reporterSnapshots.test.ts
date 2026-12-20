@@ -37,8 +37,15 @@ function copyFixtureWithPermissions(name: string, mode: number): string {
 }
 
 function normalize(text: string, targetRoot: string): string {
+  // The console header shows a path under the home directory as `~/...`
+  // (a temp directory can be there, e.g. on Windows).
+  const home = os.homedir();
+  const tildeRoot = targetRoot.startsWith(home + path.sep)
+    ? `~${targetRoot.slice(home.length)}`
+    : targetRoot;
   return text
     .replaceAll(targetRoot, '<TARGET_ROOT>')
+    .replaceAll(tildeRoot, '<TARGET_ROOT>')
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, '<TIMESTAMP>');
 }
 
