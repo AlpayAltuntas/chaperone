@@ -6,23 +6,17 @@ import { run } from '../../src/cli.js';
 import { discoverAgent } from '../../src/discovery/index.js';
 import { FIXERS } from '../../src/fix/index.js';
 
-// The `fix` command's error paths call commander's command.error(), which
-// exits the process; process.exit is stubbed to throw so they can run in-process.
+// The `fix` command's usage errors print `error: ...` and set exit code 1.
 describe('cli fix — error paths', () => {
-  let exitSpy: MockInstance<typeof process.exit>;
   let errSpy: MockInstance<typeof process.stderr.write>;
   let logSpy: MockInstance<typeof console.log>;
 
   beforeEach(() => {
-    exitSpy = vi.spyOn(process, 'exit').mockImplementation((code) => {
-      throw new Error(`exit ${String(code)}`);
-    });
     errSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    exitSpy.mockRestore();
     errSpy.mockRestore();
     logSpy.mockRestore();
   });
@@ -39,17 +33,15 @@ describe('cli fix — error paths', () => {
     ],
   ])('%j', (args, message) => {
     const originalExitCode = process.exitCode;
-    const consoleErr = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let exitCode: typeof process.exitCode;
     try {
       run(['node', 'chaperone', ...args]);
-    } catch {
-      // commander may rethrow the stubbed exit outside the action's try/catch.
+      exitCode = process.exitCode;
     } finally {
-      consoleErr.mockRestore();
       process.exitCode = originalExitCode;
     }
-    expect(exitSpy).toHaveBeenCalled();
-    expect(stderr()).toContain(message);
+    expect(exitCode).toBe(1);
+    expect(stderr()).toContain(`error: ${message}`);
   });
 });
 
