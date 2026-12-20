@@ -12,7 +12,32 @@ pipeline, even though it isn't a breaking API change in the usual sense.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-19
+
+A security patch release. No change to checks, findings, scores, or
+exit codes.
+
+### Security
+
+- **zod 4.6.5 → 4.6.6** (runtime dependency), for CVE-2023-54404 /
+  GHSA-mrhx-c7xc-m3w5: validating a very large array could exhaust
+  memory. Chaperone validates user-supplied `--baseline` and
+  `.chaperonerc.json` files with zod, so an oversized file could crash a
+  scan. `npm audit --omit=dev` now reports no advisories.
+
 ### Maintenance
+
+- CI now fails on an advisory of any severity in a runtime dependency
+  (dev tooling keeps the `high` threshold), and a new daily workflow
+  (`.github/workflows/audit.yml`) runs both audits against `main`, so an
+  advisory published between pushes is caught within a day.
+- Dev tooling updated to patched releases (vitest and coverage 4.1.12,
+  eslint 10.17.0, typescript-eslint 8.76.0, Stryker 10.2.0, and
+  transitive fixes via `npm audit fix`), clearing two critical `vite`
+  advisories. Four moderate advisories remain in Stryker's own pinned
+  dependencies (`minimatch`, `qs`); Stryker runs only in the
+  non-blocking mutation job and isn't shipped.
+- Added [`ROADMAP.md`](ROADMAP.md), the plan from 0.6.1 to 1.0.0.
 
 - The bundled OSV advisory data is refreshed automatically: a monthly
   workflow (`.github/workflows/refresh-vulndb.yml`) runs
