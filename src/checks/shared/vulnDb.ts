@@ -18,7 +18,7 @@ export interface VulnDbEntry {
 }
 
 /** When this snapshot was taken; shown in reports so staleness is visible (PROPOSED_FIXES.md 3.5). */
-export const VULN_DB_GENERATED_AT = '2026-10-04T08:07:32.830Z';
+export const VULN_DB_GENERATED_AT = '2027-01-01T14:45:55.746Z';
 
 /**
  * A curated offline snapshot of known npm-package vulnerabilities
@@ -40,7 +40,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'lodash',
     id: 'GHSA-35jh-r3h4-6jhm',
-    aliases: ['CVE-2021-23337', 'CVE-2026-4800', 'GHSA-r5fr-rjxr-66jc'],
+    aliases: ['CVE-2021-23337'],
     summary: 'Command Injection in lodash',
     severity: 'high',
     introduced: '0',
@@ -58,12 +58,12 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'lodash',
     id: 'GHSA-f23m-r3pf-42rh',
-    aliases: ['CVE-2025-13465', 'CVE-2026-2950', 'GHSA-xxjr-mmjv-4gpg'],
+    aliases: ['CVE-2026-2950'],
     summary:
-      'lodash vulnerable to Prototype Pollution via array path bypass in `_.unset` and `_.omit`',
+      'lodash vulnerable to prototype pollution via array-path bypass in `_.unset`, `_.omit`, and `_.pullAt',
     severity: 'medium',
-    introduced: '0',
-    fixed: '4.18.0',
+    introduced: '4.17.23',
+    fixed: '4.18.1',
   },
   {
     packageName: 'lodash',
@@ -95,7 +95,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'lodash',
     id: 'GHSA-r5fr-rjxr-66jc',
-    aliases: ['CVE-2021-23337', 'CVE-2026-4800', 'GHSA-35jh-r3h4-6jhm'],
+    aliases: ['CVE-2026-4800'],
     summary: 'lodash vulnerable to Code Injection via `_.template` imports key names',
     severity: 'high',
     introduced: '4.0.0',
@@ -113,8 +113,9 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'lodash',
     id: 'GHSA-xxjr-mmjv-4gpg',
-    aliases: ['CVE-2025-13465', 'CVE-2026-2950', 'GHSA-f23m-r3pf-42rh'],
-    summary: 'Lodash has Prototype Pollution Vulnerability in `_.unset` and `_.omit` functions',
+    aliases: ['CVE-2025-13465'],
+    summary:
+      'Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions',
     severity: 'medium',
     introduced: '4.0.0',
     fixed: '4.17.23',
@@ -136,6 +137,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'critical',
     introduced: '1.0.0',
     fixed: '1.2.6',
+  },
+  {
+    packageName: 'axios',
+    id: 'GHSA-26pv-57r2-4g6r',
+    aliases: ['CVE-2026-144616'],
+    summary: 'Axios: allowAbsoluteUrls bypass can redirect requests from a slash-only baseURL',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '0.36.0',
   },
   {
     packageName: 'axios',
@@ -296,6 +306,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'low',
     introduced: '1.15.2',
     fixed: '1.16.0',
+  },
+  {
+    packageName: 'axios',
+    id: 'GHSA-6746-99mh-37fc',
+    aliases: ['CVE-2026-139876'],
+    summary:
+      'axios: Prototype-polluted unsubscribe causes an uncaught exception in fetch signal cleanup',
+    severity: 'high',
+    introduced: '1.7.6',
+    fixed: '1.21.0',
   },
   {
     packageName: 'axios',
@@ -701,6 +721,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'undici',
+    id: 'GHSA-2m5v-pch6-74hx',
+    aliases: ['CVE-2026-109383'],
+    summary:
+      'undici vulnerable to TLS certificate validation bypass via dropped tls options in Agent',
+    severity: 'high',
+    introduced: '4.0.0',
+    fixed: '6.29.1',
+  },
+  {
+    packageName: 'undici',
     id: 'GHSA-2mjp-6q6p-2qxm',
     aliases: ['CVE-2026-1525'],
     summary: 'Undici has an HTTP Request/Response Smuggling issue',
@@ -795,6 +825,36 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'undici',
+    id: 'GHSA-4qv8-2p9j-2685',
+    aliases: ['CVE-2026-109924'],
+    summary:
+      'undici vulnerable to Denial of Service via unbounded memory in the EventSource parser',
+    severity: 'medium',
+    introduced: '6.5.0',
+    fixed: '6.29.1',
+  },
+  {
+    packageName: 'undici',
+    id: 'GHSA-4w7w-5xrc-9h26',
+    aliases: ['CVE-2026-109829'],
+    summary:
+      'undici vulnerable to cache poisoning and cross-user disclosure via cross-origin redirects',
+    severity: 'high',
+    introduced: '7.0.0',
+    fixed: '7.30.1',
+  },
+  {
+    packageName: 'undici',
+    id: 'GHSA-55wc-3pg8-jfw6',
+    aliases: ['CVE-2026-87029'],
+    summary:
+      'undici vulnerable to Denial of Service via unhandled exception in the decompress interceptor',
+    severity: 'medium',
+    introduced: '7.15.0',
+    fixed: '7.30.1',
+  },
+  {
+    packageName: 'undici',
     id: 'GHSA-5r9g-qh6m-jxff',
     aliases: ['BIT-node-2023-23936', 'BIT-node-min-2023-23936', 'CVE-2023-23936'],
     summary: 'CRLF Injection in Nodejs ‘undici’ via host',
@@ -840,6 +900,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'undici',
+    id: 'GHSA-9fm3-97px-rjf6',
+    aliases: ['CVE-2026-109932'],
+    summary:
+      'undici WebSocket client vulnerable to Denial of Service via unbounded automatic PONG buffering',
+    severity: 'medium',
+    introduced: '5.15.0',
+    fixed: '6.29.1',
+  },
+  {
+    packageName: 'undici',
     id: 'GHSA-9qxr-qj54-h672',
     aliases: ['CVE-2024-30261'],
     summary:
@@ -874,6 +944,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '6.0.0',
     fixed: '6.24.0',
+  },
+  {
+    packageName: 'undici',
+    id: 'GHSA-f72v-6w45-q472',
+    aliases: ['CVE-2026-109841'],
+    summary: 'undici vulnerable to Subresource Integrity bypass via non-lowercase algorithm tokens',
+    severity: 'medium',
+    introduced: '7.15.0',
+    fixed: '7.30.1',
   },
   {
     packageName: 'undici',
@@ -1001,6 +1080,25 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'undici',
+    id: 'GHSA-qq8j-7v2v-3rwp',
+    aliases: ['CVE-2026-109855'],
+    summary: 'undici WebSocket client vulnerable to Denial of Service via failed HTTP/2 handshake',
+    severity: 'high',
+    introduced: '8.11.0',
+    fixed: '8.11.2',
+  },
+  {
+    packageName: 'undici',
+    id: 'GHSA-qrxm-fqhp-jwvm',
+    aliases: ['CVE-2026-87018'],
+    summary:
+      'undici vulnerable to Denial of Service via TLS 1.2 certificate-changing renegotiation',
+    severity: 'high',
+    introduced: '4.2.1',
+    fixed: '6.29.1',
+  },
+  {
+    packageName: 'undici',
     id: 'GHSA-r53p-7pc4-xj5r',
     aliases: ['CVE-2026-18540'],
     summary: 'undici vulnerable to downstream response splitting via retry interceptor',
@@ -1114,6 +1212,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     fixed: '5.26.2',
   },
   {
+    packageName: 'undici',
+    id: 'GHSA-xjj6-f33q-929c',
+    aliases: ['CVE-2026-109869'],
+    summary:
+      'undici vulnerable to Denial of Service via unhandled error on excessive content-encodings',
+    severity: 'high',
+    introduced: '6.23.0',
+    fixed: '6.29.1',
+  },
+  {
     packageName: 'got',
     id: 'GHSA-pfrx-2q88-qq97',
     aliases: ['CVE-2022-33987'],
@@ -1130,6 +1238,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '0',
     fixed: '1.14.7',
+  },
+  {
+    packageName: 'follow-redirects',
+    id: 'GHSA-8r9p-f939-6h3c',
+    aliases: ['CVE-2026-111755'],
+    summary: 'follow-redirects sensitiveHeaders regex escaping can expose credential headers',
+    severity: 'high',
+    introduced: '1.16.0',
+    fixed: '1.16.1',
   },
   {
     packageName: 'follow-redirects',
@@ -1151,12 +1268,31 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'follow-redirects',
+    id: 'GHSA-mrwp-f3q8-3g9p',
+    aliases: ['CVE-2026-116689'],
+    summary:
+      'follow-redirects: Cross-realm sensitiveHeaders arrays are discarded and custom credentials can follow redirects',
+    severity: 'high',
+    introduced: '1.16.0',
+    fixed: '1.16.2',
+  },
+  {
+    packageName: 'follow-redirects',
     id: 'GHSA-pw2r-vq6v-hr8c',
     aliases: ['CVE-2022-0536'],
     summary: 'Exposure of Sensitive Information to an Unauthorized Actor in follow-redirects',
     severity: 'medium',
     introduced: '0',
     fixed: '1.14.8',
+  },
+  {
+    packageName: 'follow-redirects',
+    id: 'GHSA-q3jh-wrc6-jgq8',
+    aliases: ['CVE-2026-111756'],
+    summary: 'follow-redirects array-form headers bypass cross-origin credential stripping',
+    severity: 'high',
+    introduced: '1.16.0',
+    fixed: '1.16.1',
   },
   {
     packageName: 'follow-redirects',
@@ -1188,12 +1324,30 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'ws',
+    id: 'GHSA-25qv-j4h4-x525',
+    aliases: ['CVE-2026-162251'],
+    summary: 'ws: DoS via event loop blocking when parsing WebSocket frames',
+    severity: 'high',
+    introduced: '2.0.0',
+    fixed: '5.2.10',
+  },
+  {
+    packageName: 'ws',
     id: 'GHSA-2mhh-w6q8-5hxw',
     aliases: ['CVE-2016-10518'],
     summary: 'Remote Memory Disclosure in ws',
     severity: 'low',
     introduced: '0',
     fixed: '1.0.1',
+  },
+  {
+    packageName: 'ws',
+    id: 'GHSA-37g9-w4hg-h9qr',
+    aliases: ['CVE-2026-140009'],
+    summary: 'ws: Memory exhaustion DoS via unbounded automatic pong responses',
+    severity: 'high',
+    introduced: '0',
+    fixed: '5.2.8',
   },
   {
     packageName: 'ws',
@@ -1242,12 +1396,39 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'ws',
+    id: 'GHSA-8862-65x6-997w',
+    aliases: ['CVE-2026-162250'],
+    summary: 'ws: DoS via unaborted decompression after payload limit exceeded',
+    severity: 'high',
+    introduced: '2.0.0',
+    fixed: '5.2.10',
+  },
+  {
+    packageName: 'ws',
     id: 'GHSA-96hv-2xvq-fx4p',
     aliases: ['CVE-2026-48779'],
     summary: 'ws: Memory exhaustion DoS from tiny fragments and data chunks',
     severity: 'high',
     introduced: '1.1.0',
     fixed: '5.2.5',
+  },
+  {
+    packageName: 'ws',
+    id: 'GHSA-rx28-c24h-x234',
+    aliases: ['CVE-2026-162253'],
+    summary: 'ws: Memory exhaustion DoS via retained backing buffers',
+    severity: 'high',
+    introduced: '0',
+    fixed: '5.2.9',
+  },
+  {
+    packageName: 'ws',
+    id: 'GHSA-w7p6-25gg-jppr',
+    aliases: ['CVE-2026-162252'],
+    summary: 'ws: DoS via uncaught TypeError when parsing WebSocket frames',
+    severity: 'high',
+    introduced: '5.0.0',
+    fixed: '5.2.9',
   },
   {
     packageName: 'socket.io',
@@ -1368,6 +1549,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'body-parser',
+    id: 'GHSA-27r3-jxmh-p828',
+    aliases: ['CVE-2026-111181'],
+    summary:
+      'body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body',
+    severity: 'high',
+    introduced: '2.0.0',
+    fixed: '2.4.0',
+  },
+  {
+    packageName: 'body-parser',
     id: 'GHSA-qwcr-r2fm-qrc7',
     aliases: ['CVE-2024-45590'],
     summary: 'body-parser vulnerable to denial of service when url encoding is enabled',
@@ -1411,6 +1602,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'medium',
     introduced: '2.2.5',
     fixed: '6.16.0',
+  },
+  {
+    packageName: 'qs',
+    id: 'GHSA-6pq8-jhm2-2vcw',
+    aliases: ['CVE-2026-110816'],
+    summary:
+      "qs : qs.stringify with arrayFormat 'comma' throws an uncaught TypeError on array elements carrying a non-callable own toString (DoS)",
+    severity: 'medium',
+    introduced: '6.7.0',
+    fixed: '6.16.1',
   },
   {
     packageName: 'qs',
@@ -1631,6 +1832,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '5.3.2',
     fixed: '5.8.5',
+  },
+  {
+    packageName: 'fastify',
+    id: 'GHSA-389g-gv7q-r4x8',
+    aliases: ['CVE-2026-107832'],
+    summary: 'fastify is vulnerable to header validation bypass via case-sensitive propertyNames',
+    severity: 'low',
+    introduced: '5.12.2',
+    fixed: '5.12.6',
   },
   {
     packageName: 'fastify',
@@ -1860,12 +2070,42 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'tar',
+    id: 'GHSA-25mm-r35j-6hgm',
+    aliases: ['CVE-2026-140252'],
+    summary:
+      'node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)',
+    severity: 'high',
+    introduced: '7.5.22',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
     id: 'GHSA-29xp-372q-xqph',
     aliases: ['CVE-2025-64118'],
     summary: 'node-tar has a race condition leading to uninitialized memory exposure',
     severity: 'medium',
     introduced: '7.5.1',
     fixed: '7.5.2',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-2h56-6pjq-xv8m',
+    aliases: ['CVE-2026-162021'],
+    summary:
+      'node-tar: A header with a checksum of 8 digits fails, so the parser reads the body of the entry as headers and shows entries that other tar programs do not show',
+    severity: 'low',
+    introduced: '0',
+    fixed: '8.1.6',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-343g-5v7x-x325',
+    aliases: ['CVE-2026-140118'],
+    summary:
+      'node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
   },
   {
     packageName: 'tar',
@@ -1887,6 +2127,36 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'tar',
+    id: 'GHSA-3wwj-8j6r-q339',
+    aliases: ['CVE-2026-140250'],
+    summary:
+      'node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)',
+    severity: 'high',
+    introduced: '7.5.5',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-4fq2-59rh-c7cw',
+    aliases: ['CVE-2026-162009'],
+    summary:
+      'node-tar creates a symlink pointing outside the extraction directory on Linux and macOS',
+    severity: 'medium',
+    introduced: '8.0.0',
+    fixed: '8.1.9',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-4pf9-5fpx-xmr6',
+    aliases: ['CVE-2026-140249'],
+    summary:
+      'node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain',
+    severity: 'high',
+    introduced: '7.5.5',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
     id: 'GHSA-5955-9wpr-37jh',
     aliases: ['CVE-2021-37713'],
     summary:
@@ -1897,6 +2167,75 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'tar',
+    id: 'GHSA-5mp5-f8vr-fwgg',
+    aliases: ['CVE-2026-162101'],
+    summary:
+      'node-tar: Oversized PAX header is silently ignored, causing a parser differential that hides archive entries from other tar implementations',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '8.0.4',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-5qxq-cgm8-6j7r',
+    aliases: ['CVE-2026-140119'],
+    summary:
+      'node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-5vw7-xqq4-x9hg',
+    aliases: ['CVE-2026-162093'],
+    summary:
+      'node-tar: Quadratic splitPrefix() on header re-encode (delete / create @archive) enables O(N^2) CPU-amplification DoS from untrusted archive bytes',
+    severity: 'medium',
+    introduced: '7.0.0',
+    fixed: '8.1.4',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-6wwr-g865-f46r',
+    aliases: ['CVE-2026-140248'],
+    summary: 'node-tar: Nested symlink target can escape node-tar extraction root',
+    severity: 'high',
+    introduced: '7.5.22',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-72fp-85cc-g945',
+    aliases: ['CVE-2026-140241'],
+    summary:
+      'node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd',
+    severity: 'high',
+    introduced: '7.5.22',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-7c32-79xj-j3jp',
+    aliases: ['CVE-2026-140240'],
+    summary:
+      'node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.2',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-8282-h5g3-523j',
+    aliases: ['CVE-2026-162097'],
+    summary:
+      "node-tar ignores the ustar path prefix when the version field isn't '00', unlike GNU tar and Python",
+    severity: 'medium',
+    introduced: '0',
+    fixed: '8.0.5',
+  },
+  {
+    packageName: 'tar',
     id: 'GHSA-83g3-92jg-28cx',
     aliases: ['CVE-2026-26960'],
     summary:
@@ -1904,6 +2243,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '0',
     fixed: '7.5.8',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-844h-fxvq-x544',
+    aliases: ['CVE-2026-162099'],
+    summary: 'node-tar prefers a PAX path over a preceding GNU long name, unlike Python tarfile',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '8.0.5',
   },
   {
     packageName: 'tar',
@@ -1923,6 +2271,46 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '0',
     fixed: '7.5.18',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-9239-v992-p74f',
+    aliases: ['CVE-2026-140229'],
+    summary:
+      'node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-98v3-7xjr-fg83',
+    aliases: ['CVE-2026-140251'],
+    summary:
+      "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+    severity: 'high',
+    introduced: '7.5.22',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-9hmx-4f52-v64x',
+    aliases: ['CVE-2026-140231'],
+    summary:
+      'node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-9pfw-68pj-348w',
+    aliases: ['CVE-2026-162094'],
+    summary:
+      'node-tar: PAX record key with leading whitespace is honored by GNU tar but ignored by node-tar, causing an entry-name differential',
+    severity: 'low',
+    introduced: '0',
+    fixed: '8.1.3',
   },
   {
     packageName: 'tar',
@@ -1954,12 +2342,41 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'tar',
+    id: 'GHSA-ffhw-4r4q-5cwv',
+    aliases: ['CVE-2026-140239'],
+    summary:
+      'node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-fv35-hr65-fh5c',
+    aliases: ['CVE-2026-161993'],
+    summary: 'node-tar: Archive paths of repeated `c:` roots cost quadratic CPU on extraction',
+    severity: 'medium',
+    introduced: '4.4.18',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
     id: 'GHSA-gfjr-3jmm-4g9v',
     aliases: ['CVE-2015-8860'],
     summary: 'Symlink Arbitrary File Overwrite in tar',
     severity: 'high',
     introduced: '0',
     fixed: '2.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-gvrf-jx37-rjv5',
+    aliases: ['CVE-2026-140247'],
+    summary:
+      "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
   },
   {
     packageName: 'tar',
@@ -1972,12 +2389,121 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'tar',
+    id: 'GHSA-h4px-73qx-fmc4',
+    aliases: ['CVE-2026-161966'],
+    summary:
+      'node-tar: On Windows, extract() writes a file through a symbolic link whose target does not exist',
+    severity: 'low',
+    introduced: '8.2.0',
+    fixed: '8.2.2',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-hjrx-998g-jwmr',
+    aliases: ['CVE-2026-162095'],
+    summary:
+      "node-tar does not consume GNU oldgnu sparse (typeflag 'S') continuation blocks, causing an entry-framing differential",
+    severity: 'low',
+    introduced: '0',
+    fixed: '8.1.1',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-hqgx-p3r3-2cfg',
+    aliases: ['CVE-2026-140246'],
+    summary:
+      'node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
     id: 'GHSA-j44m-qm6p-hp7m',
     aliases: ['CVE-2018-20834'],
     summary: 'Arbitrary File Overwrite in tar',
     severity: 'high',
     introduced: '3.0.0',
     fixed: '4.4.2',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-jmj2-9c5q-vw73',
+    aliases: ['CVE-2026-140245'],
+    summary: "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+    severity: 'high',
+    introduced: '7.5.5',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-mhqm-9wj8-w7r4',
+    aliases: ['CVE-2026-140244'],
+    summary:
+      "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-mpg7-vg3p-wc3m',
+    aliases: ['CVE-2026-140238'],
+    summary:
+      'node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-p4w4-63wp-74wq',
+    aliases: ['CVE-2026-162100'],
+    summary:
+      'node-tar: Trailing-slash regular-file header coerced to Directory discards native size, smuggling body bytes as extra entries past GNU tar',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '8.0.5',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-p96f-8xj2-g85p',
+    aliases: ['CVE-2026-140237'],
+    summary:
+      'node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ',
+    severity: 'medium',
+    introduced: '7.0.0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-ph3c-p786-j4rp',
+    aliases: ['CVE-2026-140242'],
+    summary:
+      'node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing',
+    severity: 'high',
+    introduced: '7.0.0',
+    fixed: '7.5.24',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-q375-c72j-q2hj',
+    aliases: ['CVE-2026-161970'],
+    summary:
+      'node-tar: Windows Drive Root Bypasses preservePaths False in PackBase.#finish() via Post-Strip winchars.decode()',
+    severity: 'low',
+    introduced: '0',
+    fixed: '8.2.1',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-q6pp-gp3x-fc7h',
+    aliases: ['CVE-2026-162092'],
+    summary:
+      'node-tar: ReadEntry.arrayBuffer() returns the whole zlib output buffer or shared Buffer pool behind a small entry, disclosing other process memory',
+    severity: 'high',
+    introduced: '8.0.0',
+    fixed: '8.1.4',
   },
   {
     packageName: 'tar',
@@ -1990,6 +2516,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'tar',
+    id: 'GHSA-qm2x-gh7j-rqqf',
+    aliases: ['CVE-2026-162102'],
+    summary:
+      'node-tar: After a header the parser refuses, its body is read as headers and its PAX fields go to the next entry',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '8.0.3',
+  },
+  {
+    packageName: 'tar',
     id: 'GHSA-qq89-hq3f-393p',
     aliases: ['CVE-2021-37712'],
     summary:
@@ -1997,6 +2533,26 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '3.0.0',
     fixed: '4.4.18',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-qv2w-fc3h-pm27',
+    aliases: ['CVE-2026-140236'],
+    summary:
+      'node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-qxp6-2fh7-hvwj',
+    aliases: ['CVE-2026-162048'],
+    summary:
+      "node-tar: extract() from a gzip stream that fails partway throws from codecStream's 'data' handler and exits the process",
+    severity: 'high',
+    introduced: '8.0.0',
+    fixed: '8.1.5',
   },
   {
     packageName: 'tar',
@@ -2030,6 +2586,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'tar',
+    id: 'GHSA-rgjp-p5j7-w36x',
+    aliases: ['CVE-2026-140235'],
+    summary:
+      'node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection',
+    severity: 'high',
+    introduced: '7.5.0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
     id: 'GHSA-vmf3-w455-68vh',
     aliases: ['CVE-2026-53655'],
     summary:
@@ -2046,6 +2612,26 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'medium',
     introduced: '0',
     fixed: '7.5.18',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-wpwg-r92p-fjjh',
+    aliases: ['CVE-2026-140234'],
+    summary:
+      'node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
+  },
+  {
+    packageName: 'tar',
+    id: 'GHSA-xm6h-2993-3ch9',
+    aliases: ['CVE-2026-140230'],
+    summary:
+      'node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill',
+    severity: 'high',
+    introduced: '0',
+    fixed: '8.0.0',
   },
   {
     packageName: 'tar-fs',
@@ -2106,7 +2692,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'adm-zip',
     id: 'GHSA-8238-w5pm-2374',
-    aliases: [],
+    aliases: ['CVE-2026-114102'],
     summary:
       'adm-zip: Unhandled error event in async DEFLATE decompression crashes Node.js process (DoS)',
     severity: 'high',
@@ -2116,7 +2702,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'adm-zip',
     id: 'GHSA-c6fg-446q-cg94',
-    aliases: [],
+    aliases: ['CVE-2026-114103'],
     summary:
       'adm-zip: getDataAsync() bypasses the maxOutputLength size guard enforced by the synchronous getData() path',
     severity: 'medium',
@@ -2136,7 +2722,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'adm-zip',
     id: 'GHSA-p634-w6r4-rjp2',
-    aliases: [],
+    aliases: ['CVE-2026-114104'],
     summary:
       'adm-zip: Duplicate ZIP entry names: getEntry() and extractAllTo() resolve to different content',
     severity: 'medium',
@@ -2170,6 +2756,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '7.0.0',
     fixed: '7.5.2',
+  },
+  {
+    packageName: 'semver',
+    id: 'GHSA-rfgr-cjwv-66j6',
+    aliases: ['CVE-2026-137201'],
+    summary: 'node-semver has Regular Expression Denial of Service (ReDoS) in range parsing',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '5.7.3',
   },
   {
     packageName: 'semver',
@@ -2208,6 +2803,34 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     fixed: '7.0.5',
   },
   {
+    packageName: 'cross-spawn',
+    id: 'GHSA-ghv9-86vm-4v8m',
+    aliases: ['CVE-2026-137199'],
+    summary: 'cross-spawn: Command injection on Windows when spawning batch files',
+    severity: 'critical',
+    introduced: '7.0.0',
+    fixed: '7.1.0',
+  },
+  {
+    packageName: 'cross-spawn',
+    id: 'GHSA-m6qr-m48x-3xhh',
+    aliases: ['CVE-2026-137198'],
+    summary: 'cross-spawn: Argument injection on Windows via backslashes before a double quote',
+    severity: 'high',
+    introduced: '7.0.4',
+    fixed: '7.1.0',
+  },
+  {
+    packageName: 'cross-spawn',
+    id: 'GHSA-w3gc-668g-rf8f',
+    aliases: ['CVE-2026-137197'],
+    summary:
+      'cross-spawn: Command injection on Windows when the command is not a plain program name or path',
+    severity: 'high',
+    introduced: '7.0.0',
+    fixed: '7.1.1',
+  },
+  {
     packageName: 'simple-git',
     id: 'GHSA-28xr-mwxg-3qc8',
     aliases: ['CVE-2022-24066'],
@@ -2227,6 +2850,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'simple-git',
+    id: 'GHSA-858h-whjf-mvg5',
+    aliases: ['CVE-2026-102827'],
+    summary:
+      'simple-git: unsafe-operations plugin bypass via git long-option abbreviation (--receive-p/--exe) -> command execution (residual of CVE-2026-28291)',
+    severity: 'high',
+    introduced: '0',
+    fixed: '4.0.0',
+  },
+  {
+    packageName: 'simple-git',
     id: 'GHSA-9p95-fxvg-qgq2',
     aliases: ['CVE-2022-25912'],
     summary:
@@ -2243,6 +2876,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'critical',
     introduced: '0',
     fixed: '3.16.0',
+  },
+  {
+    packageName: 'simple-git',
+    id: 'GHSA-g4wm-2vf7-vfgr',
+    aliases: ['CVE-2026-102826'],
+    summary: 'simple-git allows command execution through unblocked Git configuration includes',
+    severity: 'high',
+    introduced: '0',
+    fixed: '4.0.0',
   },
   {
     packageName: 'simple-git',
@@ -2271,6 +2913,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'critical',
     introduced: '3.15.0',
     fixed: '3.32.3',
+  },
+  {
+    packageName: 'simple-git',
+    id: 'GHSA-x6jw-m9v5-85vh',
+    aliases: ['CVE-2026-102828'],
+    summary: 'simple-git unsafe-operation guard does not block trailer command configuration',
+    severity: 'critical',
+    introduced: '3.15.0',
+    fixed: '4.0.1',
   },
   {
     packageName: 'puppeteer',
@@ -2449,12 +3100,51 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'markdown-it',
+    id: 'GHSA-gfr2-rv44-r23c',
+    aliases: ['CVE-2026-111758'],
+    summary:
+      'markdown-it: Quadratic-time rendering of a single multi-line link reference definition with default options (regression since 14.0)',
+    severity: 'high',
+    introduced: '14.1.0',
+    fixed: '14.3.3',
+  },
+  {
+    packageName: 'markdown-it',
     id: 'GHSA-j5p7-jf4q-742q',
     aliases: ['CVE-2015-10005'],
     summary: 'markdown-it vulnerable to Inefficient Regular Expression Complexity',
     severity: 'high',
     introduced: '0',
     fixed: '3.0.0',
+  },
+  {
+    packageName: 'markdown-it',
+    id: 'GHSA-r7fv-28h4-cvq7',
+    aliases: ['CVE-2026-111759'],
+    summary: 'markdown-it: Quadratic complexity in smartquotes with unmatched closing quotes',
+    severity: 'high',
+    introduced: '15.0.0',
+    fixed: '15.0.2',
+  },
+  {
+    packageName: 'markdown-it',
+    id: 'GHSA-vfgh-jcmw-g37q',
+    aliases: ['CVE-2026-111766'],
+    summary:
+      'markdown-it: Quadratic-time denial of service in inline HTML parsing with html enabled',
+    severity: 'low',
+    introduced: '0',
+    fixed: '14.3.3',
+  },
+  {
+    packageName: 'sanitize-html',
+    id: 'GHSA-374f-7chj-9948',
+    aliases: ['CVE-2026-113657'],
+    summary:
+      'ApostropheCMS sanitize-html: SMIL animation namespace-prefix bypass allows javascript: URI injection (XSS)',
+    severity: 'low',
+    introduced: '2.17.7',
+    fixed: '2.18.0',
   },
   {
     packageName: 'sanitize-html',
@@ -2467,6 +3157,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'sanitize-html',
+    id: 'GHSA-8g6g-w2rq-xcmc',
+    aliases: ['CVE-2026-145156'],
+    summary:
+      'sanitize-html: SMIL attributeName extra-colon bypass (e.g. "xlink:href:x") allows javascript: URI injection (XSS); incomplete fix of GHSA-374f-7chj-9948',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '2.18.2',
+  },
+  {
+    packageName: 'sanitize-html',
     id: 'GHSA-9mrh-v2v3-xpfm',
     aliases: ['CVE-2026-40186'],
     summary: 'sanitize-html allowedTags Bypass via Entity-Decoded Text in nonTextTags Elements',
@@ -2476,12 +3176,32 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'sanitize-html',
+    id: 'GHSA-c9rx-x947-fp3h',
+    aliases: ['CVE-2026-113650'],
+    summary:
+      'ApostropheCMS sanitize-html: unbounded recursion when re-sanitizing the fallback of a discarded iframe (stack overflow, nestingLimit not enforced)',
+    severity: 'medium',
+    introduced: '2.18.0',
+    fixed: '2.18.1',
+  },
+  {
+    packageName: 'sanitize-html',
     id: 'GHSA-cgfm-xwp7-2cvr',
     aliases: ['CVE-2022-25887'],
     summary: 'Sanitize-html Vulnerable To REDoS Attacks',
     severity: 'high',
     introduced: '0',
     fixed: '2.7.1',
+  },
+  {
+    packageName: 'sanitize-html',
+    id: 'GHSA-cv27-6wvh-8x7j',
+    aliases: ['CVE-2026-113661'],
+    summary:
+      'ApostropheCMS: Incomplete CVE-2026-53606: `meta http-equiv=refresh` `content` still ships `javascript:` / `data:` URLs',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '2.18.0',
   },
   {
     packageName: 'sanitize-html',
@@ -2568,6 +3288,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'sanitize-html',
+    id: 'GHSA-x3q4-9hxx-gx8m',
+    aliases: ['CVE-2026-113654'],
+    summary:
+      'ApostropheCMS sanitize-html: nonTextTags discard region ends early on an implied close, letting <noscript> content render',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '2.18.0',
+  },
+  {
+    packageName: 'sanitize-html',
     id: 'GHSA-xc6g-ggrc-qq4r',
     aliases: ['CVE-2017-16016'],
     summary: 'Cross-Site Scripting in sanitize-html',
@@ -2602,6 +3332,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'medium',
     introduced: '0',
     fixed: '2.0.17',
+  },
+  {
+    packageName: 'dompurify',
+    id: 'GHSA-6688-9rhm-gjv2',
+    aliases: ['CVE-2026-109345'],
+    summary:
+      'DOMPurify: IN_PLACE returns a force-removed rawtext root whose text carries attacker markup — pure HTML reparse executes',
+    severity: 'low',
+    introduced: '0',
+    fixed: '3.4.16',
   },
   {
     packageName: 'dompurify',
@@ -2640,6 +3380,26 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'low',
     introduced: '0',
     fixed: '3.4.12',
+  },
+  {
+    packageName: 'dompurify',
+    id: 'GHSA-c6gr-qvv4-5v3f',
+    aliases: ['CVE-2026-116802'],
+    summary:
+      'DOMPurify: SMIL attributeName=href guard is skipped when PARSER_MEDIA_TYPE is application/xhtml+xml',
+    severity: 'low',
+    introduced: '0',
+    fixed: '3.4.17',
+  },
+  {
+    packageName: 'dompurify',
+    id: 'GHSA-cg2g-xh64-v4q7',
+    aliases: ['CVE-2026-116804'],
+    summary:
+      'DOMPurify SAFE_FOR_TEMPLATES bypass: split template expressions survive in attached shadow root content on DOM output modes',
+    severity: 'low',
+    introduced: '3.4.4',
+    fixed: '3.4.17',
   },
   {
     packageName: 'dompurify',
@@ -2737,6 +3497,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'dompurify',
+    id: 'GHSA-hrxw-jjj6-2g2j',
+    aliases: ['CVE-2026-144292'],
+    summary:
+      'DOMPurify SAFE_FOR_TEMPLATES bypass: nested <form> makes a template expression reassemble when sanitized output is reparsed',
+    severity: 'high',
+    introduced: '0',
+    fixed: '3.5.0',
+  },
+  {
+    packageName: 'dompurify',
     id: 'GHSA-mjjq-c88q-qhr6',
     aliases: [],
     summary: 'Cross-Site Scripting in dompurify',
@@ -2755,6 +3525,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'dompurify',
+    id: 'GHSA-mrv2-3pqr-j5jr',
+    aliases: ['CVE-2026-116803'],
+    summary:
+      "DOMPurify IN_PLACE: hook that removes a parent or sibling leaves the detached subtree's event handlers armed (incomplete fix for GHSA-p98j-92pf-mc4p)",
+    severity: 'low',
+    introduced: '0',
+    fixed: '3.4.17',
+  },
+  {
+    packageName: 'dompurify',
     id: 'GHSA-p3vf-v8qc-cwcr',
     aliases: ['CVE-2024-48910'],
     summary: 'DOMPurify vulnerable to tampering by prototype polution',
@@ -2765,12 +3545,22 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'dompurify',
     id: 'GHSA-p98j-92pf-mc4p',
-    aliases: [],
+    aliases: ['CVE-2026-109344'],
     summary:
       'DOMPurify: IN_PLACE: node-removing afterSanitize hook leaves detached subtree event handlers armed, causing DOM XSS',
     severity: 'low',
     introduced: '3.4.13',
     fixed: '3.4.16',
+  },
+  {
+    packageName: 'dompurify',
+    id: 'GHSA-qm7q-q8h9-jg8q',
+    aliases: ['CVE-2026-140391'],
+    summary:
+      'DOMPurify: SAFE_FOR_TEMPLATES bypass: template expressions reassemble when sanitized output is reparsed (nested <form> and orphaned end tags)',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '3.4.18',
   },
   {
     packageName: 'dompurify',
@@ -2854,7 +3644,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     summary:
       'Handlebars.js has Prototype Pollution Leading to XSS through Partial Template Injection',
     severity: 'medium',
-    introduced: '4.0.0',
+    introduced: '3.0.0',
     fixed: '4.7.9',
   },
   {
@@ -2863,7 +3653,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     aliases: ['CVE-2026-33937'],
     summary: 'Handlebars.js has JavaScript Injection via AST Type Confusion',
     severity: 'critical',
-    introduced: '4.0.0',
+    introduced: '3.0.0',
     fixed: '4.7.9',
   },
   {
@@ -2924,6 +3714,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'handlebars',
+    id: 'GHSA-8r5x-fm3f-whwj',
+    aliases: ['CVE-2026-106446'],
+    summary:
+      'Handlebars: JavaScript Injection via AST Type Confusion in compile (bypass of CVE-2026-33937)',
+    severity: 'critical',
+    introduced: '4.0.0',
+    fixed: '4.7.10',
+  },
+  {
+    packageName: 'handlebars',
     id: 'GHSA-9cx6-37pm-9jff',
     aliases: ['CVE-2026-33939'],
     summary:
@@ -2970,6 +3770,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'handlebars',
+    id: 'GHSA-p8wg-vrv2-v86f',
+    aliases: ['CVE-2026-106445'],
+    summary: 'Handlebars: JavaScript Injection via Own Property Check Bypass',
+    severity: 'critical',
+    introduced: '3.0.0',
+    fixed: '4.7.10',
+  },
+  {
+    packageName: 'handlebars',
     id: 'GHSA-q2c6-c6pm-g3gh',
     aliases: [],
     summary: 'Arbitrary Code Execution in handlebars',
@@ -3002,7 +3811,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     summary:
       'Handlebars.js has JavaScript Injection via AST Type Confusion when passing an object as dynamic partial',
     severity: 'high',
-    introduced: '4.0.0',
+    introduced: '3.0.0',
     fixed: '4.7.9',
   },
   {
@@ -3012,8 +3821,18 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     summary:
       'Handlebars.js has JavaScript Injection in CLI Precompiler via Unescaped Names and Options',
     severity: 'high',
-    introduced: '4.0.0',
+    introduced: '0',
     fixed: '4.7.9',
+  },
+  {
+    packageName: 'handlebars',
+    id: 'GHSA-xw65-4hp5-5hc7',
+    aliases: ['CVE-2026-106444'],
+    summary:
+      'Handlebars: JavaScript Injection via Unsafe Inline Embedding of Precompiled Templates',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '4.7.10',
   },
   {
     packageName: 'ejs',
@@ -3107,12 +3926,31 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'fast-xml-parser',
+    id: 'GHSA-474x-hrwr-fgx4',
+    aliases: ['CVE-2026-126066'],
+    summary: 'fast-xml-parser: Quadratic CPU consumption scanning unterminated stop-node tags',
+    severity: 'low',
+    introduced: '0',
+    fixed: '5.12.0',
+  },
+  {
+    packageName: 'fast-xml-parser',
     id: 'GHSA-6w63-h3fj-q4vw',
     aliases: ['CVE-2023-34104'],
     summary: 'fast-xml-parser vulnerable to Regex Injection via Doctype Entities',
     severity: 'high',
     introduced: '4.1.3',
     fixed: '4.2.4',
+  },
+  {
+    packageName: 'fast-xml-parser',
+    id: 'GHSA-7cfw-w2rf-f3jc',
+    aliases: ['CVE-2026-141469'],
+    summary:
+      'fast-xml-parser: Quadratic-time (ReDoS-class) denial of service in XMLValidator attribute scanner, default options',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '5.12.1',
   },
   {
     packageName: 'fast-xml-parser',
@@ -3148,7 +3986,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     aliases: ['CVE-2026-41650'],
     summary: 'fast-xml-parser XMLBuilder: XML Comment and CDATA Injection via Unescaped Delimiters',
     severity: 'medium',
-    introduced: '0',
+    introduced: '5.0.0',
     fixed: '5.7.0',
   },
   {
@@ -3226,6 +4064,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'medium',
     introduced: '0',
     fixed: '3.13.0',
+  },
+  {
+    packageName: 'js-yaml',
+    id: 'GHSA-2xrw-5p2q-h55j',
+    aliases: ['CVE-2026-162278'],
+    summary: 'js-yaml: Uncontrolled Resource Consumption',
+    severity: 'high',
+    introduced: '3.0.0',
+    fixed: '3.15.3',
   },
   {
     packageName: 'js-yaml',
@@ -3357,12 +4204,52 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'minimatch',
+    id: 'GHSA-2mvf-44v5-7m6v',
+    aliases: ['CVE-2026-162249'],
+    summary:
+      "minimatch: Cache poisoning through `defaults()`: `optionsKey()`'s JSON key omits inherited options that `copyOptions()` passes to the matcher",
+    severity: 'low',
+    introduced: '11.0.6',
+    fixed: '11.0.11',
+  },
+  {
+    packageName: 'minimatch',
+    id: 'GHSA-3924-r96c-gp9w',
+    aliases: ['CVE-2026-141514'],
+    summary:
+      "minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache",
+    severity: 'low',
+    introduced: '11.0.6',
+    fixed: '11.0.10',
+  },
+  {
+    packageName: 'minimatch',
     id: 'GHSA-3ppc-4f35-3m26',
     aliases: ['CVE-2026-26996'],
     summary: 'minimatch has a ReDoS via repeated wildcards with non-matching literal in pattern',
     severity: 'high',
     introduced: '10.0.0',
     fixed: '10.2.1',
+  },
+  {
+    packageName: 'minimatch',
+    id: 'GHSA-49wm-jrhm-7jr8',
+    aliases: ['CVE-2026-162211'],
+    summary:
+      'minimatch: Cache poisoning via `optionsKey()`: `JSON.stringify` maps `null`, `NaN`, and `±Infinity` to the same key for `maxGlobstarRecursion` and `braceExpandMax`',
+    severity: 'low',
+    introduced: '11.0.3',
+    fixed: '11.0.12',
+  },
+  {
+    packageName: 'minimatch',
+    id: 'GHSA-69rp-mmxg-f33g',
+    aliases: ['CVE-2026-162208'],
+    summary:
+      'minimatch: DFA cache eviction bypass causes excessive memory retention in minimatch with fixed patterns',
+    severity: 'medium',
+    introduced: '11.0.0',
+    fixed: '11.0.23',
   },
   {
     packageName: 'minimatch',
@@ -3376,12 +4263,49 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'minimatch',
+    id: 'GHSA-c859-jr93-m5j4',
+    aliases: ['CVE-2026-140006'],
+    summary: 'minimatch: minimatch.escape() output matches more or less than the literal input',
+    severity: 'medium',
+    introduced: '7.4.0',
+    fixed: '11.0.8',
+  },
+  {
+    packageName: 'minimatch',
+    id: 'GHSA-cf2h-pxjq-68xw',
+    aliases: ['CVE-2026-140008'],
+    summary:
+      'minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`)',
+    severity: 'high',
+    introduced: '11.0.0',
+    fixed: '11.0.7',
+  },
+  {
+    packageName: 'minimatch',
     id: 'GHSA-f8q6-p94x-37v3',
     aliases: ['CVE-2022-3517'],
     summary: 'minimatch ReDoS vulnerability',
     severity: 'high',
     introduced: '0',
     fixed: '3.0.5',
+  },
+  {
+    packageName: 'minimatch',
+    id: 'GHSA-g3hv-75wg-m249',
+    aliases: ['CVE-2026-118764'],
+    summary: 'minimatch has potential denial of service via globparts amplification',
+    severity: 'medium',
+    introduced: '7.0.0',
+    fixed: '11.0.1',
+  },
+  {
+    packageName: 'minimatch',
+    id: 'GHSA-hqmv-qgp3-jx75',
+    aliases: ['CVE-2026-140007'],
+    summary: 'minimatch: Global pattern cache retains large expansions, enabling memory exhaustion',
+    severity: 'medium',
+    introduced: '11.0.3',
+    fixed: '11.0.8',
   },
   {
     packageName: 'minimatch',
@@ -3393,6 +4317,35 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     fixed: '3.0.2',
   },
   {
+    packageName: 'minimatch',
+    id: 'GHSA-p9q2-3w37-w9wr',
+    aliases: ['CVE-2026-162207'],
+    summary:
+      'minimatch: Superlinear Compile-Time CPU DoS in mergeRows via Repeated #mergeKeys Recomputation',
+    severity: 'medium',
+    introduced: '11.0.0',
+    fixed: '11.0.25',
+  },
+  {
+    packageName: 'minimatch',
+    id: 'GHSA-x3pc-7mcg-p4r2',
+    aliases: ['CVE-2026-162209'],
+    summary:
+      'minimatch cache weight ignores optimizationLevel:2 row expansion, retaining about 50 MB per 144-byte pattern and exhausting the Node.js heap',
+    severity: 'medium',
+    introduced: '11.0.8',
+    fixed: '11.0.14',
+  },
+  {
+    packageName: 'glob',
+    id: 'GHSA-3g3m-2fjr-6pw4',
+    aliases: ['CVE-2026-118773'],
+    summary: 'Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal',
+    severity: 'medium',
+    introduced: '14.0.0',
+    fixed: '14.0.2',
+  },
+  {
     packageName: 'glob',
     id: 'GHSA-5j98-mcp5-4vw2',
     aliases: ['CVE-2025-64756'],
@@ -3400,6 +4353,65 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '11.0.0',
     fixed: '11.1.0',
+  },
+  {
+    packageName: 'glob',
+    id: 'GHSA-c2rc-mfgr-7g6v',
+    aliases: ['CVE-2026-162274'],
+    summary:
+      'Glob: Absolute `ignore` pattern silently bypassed when the `root` path contains a literal backslash on POSIX',
+    severity: 'medium',
+    introduced: '14.0.0',
+    fixed: '14.0.9',
+  },
+  {
+    packageName: 'glob',
+    id: 'GHSA-c6wh-w8c3-cv3g',
+    aliases: ['CVE-2026-144291'],
+    summary:
+      'Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces',
+    severity: 'medium',
+    introduced: '14.0.0',
+    fixed: '14.0.6',
+  },
+  {
+    packageName: 'glob',
+    id: 'GHSA-hp5p-9wvv-f553',
+    aliases: ['CVE-2026-162277'],
+    summary:
+      'Glob: Incomplete fix for CVE-2026-144291 still drops absolute ignore in bundled build when root has braces and windowsPathsNoEscape is set',
+    severity: 'medium',
+    introduced: '14.0.6',
+    fixed: '14.0.8',
+  },
+  {
+    packageName: 'glob',
+    id: 'GHSA-ph72-6qx5-m2gq',
+    aliases: ['CVE-2026-162270'],
+    summary:
+      'Glob: includeChildMatches:false ignore pattern built from unescaped directory name leaks children and suppresses siblings',
+    severity: 'medium',
+    introduced: '10.4.0',
+    fixed: '15.0.5',
+  },
+  {
+    packageName: 'glob',
+    id: 'GHSA-qxr8-q827-836c',
+    aliases: ['CVE-2026-137196'],
+    summary: 'Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`',
+    severity: 'medium',
+    introduced: '13.0.5',
+    fixed: '14.0.6',
+  },
+  {
+    packageName: 'glob',
+    id: 'GHSA-w4g8-mp59-hhc3',
+    aliases: ['CVE-2026-162268'],
+    summary:
+      'Glob: Bypass of childrenIgnored() in GlobWalker.#step() and Processor.processPatterns() for Literal Path Prefixes',
+    severity: 'low',
+    introduced: '9.2.0',
+    fixed: '15.0.14',
   },
   {
     packageName: 'braces',
@@ -3732,6 +4744,34 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'node-forge',
+    id: 'GHSA-2c5r-wgj8-9fr5',
+    aliases: ['CVE-2026-159085'],
+    summary: 'Forge: pem.decode() reads a different PEM message than other parsers',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.5.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-2g46-22mc-6gwp',
+    aliases: ['CVE-2026-85393'],
+    summary:
+      'node-forge: RSA PKCS#1 v1.5 signature forgery via extra elements in nested DigestAlgorithm',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-2j99-9xr9-8qvj',
+    aliases: ['CVE-2026-161308'],
+    summary: 'Forge: Incomplete PKCS#7 padding validation in RC2 decryption',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
     id: 'GHSA-2r2c-g63r-vccr',
     aliases: ['CVE-2022-24773'],
     summary: 'Improper Verification of Cryptographic Signature in `node-forge`',
@@ -3741,12 +4781,95 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'node-forge',
+    id: 'GHSA-2vgq-wchc-25w7',
+    aliases: ['CVE-2026-118776'],
+    summary: 'Forge: Incomplete PKCS#7 padding validation in AES/DES CBC and ECB decryption',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-3749-gxg9-4qm7',
+    aliases: ['CVE-2026-161318'],
+    summary: 'Forge: X.509 name constraints bypass via the deprecated subjectAltName extension OID',
+    severity: 'high',
+    introduced: '1.4.3',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-4487-j8r4-4g2f',
+    aliases: ['CVE-2026-118780'],
+    summary:
+      'Forge: verifyCertificateChain() removes trusted CA certificates with the same subject from the CA store',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-4642-5mcj-2rqw',
+    aliases: ['CVE-2026-118775'],
+    summary: 'Forge: ASN.1 OID first arc truncation in asn1.oidToDer',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-4f24-j528-49r3',
+    aliases: ['CVE-2026-159115'],
+    summary:
+      'Forge: Certificates can be changed without invalidating their signature through another encoding',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.5.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-4f2g-8g52-xpr2',
+    aliases: ['CVE-2026-161320'],
+    summary: 'Forge: basicConstraints bypass via duplicate extensions in verifyCertificateChain()',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-525v-9gp9-w22h',
+    aliases: ['CVE-2026-118778'],
+    summary: 'Forge: TLS client crash when the server sends no certificate',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-54mv-5qqw-jjmg',
+    aliases: ['CVE-2026-161287'],
+    summary: 'Forge: Denial of service via long host names in X.509 name constraint checks',
+    severity: 'high',
+    introduced: '1.4.5',
+    fixed: '1.4.6',
+  },
+  {
+    packageName: 'node-forge',
     id: 'GHSA-554w-wpv2-vw27',
     aliases: ['CVE-2025-66031'],
     summary: 'node-forge has ASN.1 Unbounded Recursion',
     severity: 'high',
     introduced: '0',
     fixed: '1.3.2',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-5cwg-6vw7-rj6p',
+    aliases: ['CVE-2026-119186'],
+    summary: 'Forge: AES-GCM authentication bypass via unvalidated tagLength option',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.1',
   },
   {
     packageName: 'node-forge',
@@ -3779,12 +4902,104 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'node-forge',
+    id: 'GHSA-5x38-2vff-x55p',
+    aliases: ['CVE-2026-119190'],
+    summary:
+      'Forge: X.509 basicConstraints bypass in verifyCertificateChain() via deprecated extension OIDs 2.5.29.10 and 2.5.29.13',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
     id: 'GHSA-65ch-62r8-g69g',
     aliases: ['CVE-2025-66030'],
     summary: 'node-forge is vulnerable to ASN.1 OID Integer Truncation',
     severity: 'medium',
     introduced: '0',
     fixed: '1.3.2',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-6889-vf6x-f3g5',
+    aliases: ['CVE-2026-125335'],
+    summary: 'Forge: Ed25519 signature verification accepts small-order public keys',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.3',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-6cv4-p8m7-4r25',
+    aliases: ['CVE-2026-125333'],
+    summary: 'Forge: ReDoS in forge.http response header and cookie trimming',
+    severity: 'medium',
+    introduced: '0.1.2',
+    fixed: '1.4.3',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-6jp5-wpxx-g65c',
+    aliases: ['CVE-2026-159083'],
+    summary: 'Forge: Denial of service via many signature checks in certificate chain verification',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.5.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-6pgf-8pq2-6hv6',
+    aliases: ['CVE-2026-161292'],
+    summary:
+      'Forge: Denial of service via unbounded PBE iteration counts in PKCS#12 and encrypted private keys',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-6qrw-m8cv-hcxf',
+    aliases: ['CVE-2026-119192'],
+    summary: 'Forge: RSA PKCS#1 v1.5 signature forgery via non-canonical DigestInfo encoding',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-6wvx-3r32-xmcg',
+    aliases: ['CVE-2026-118777'],
+    summary: 'Forge: Prototype Pollution in forge.http cookie handling via a malicious Set-Cookie',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-7748-3pxh-4r6r',
+    aliases: ['CVE-2026-161314'],
+    summary: 'Forge: TLS crash on resuming a session whose handshake did not complete',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-7v6x-962f-pq9p',
+    aliases: ['CVE-2026-161286'],
+    summary: 'Forge: TLS certificate verification bypass when replies are processed synchronously',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.6',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-7wch-p9px-956x',
+    aliases: ['CVE-2026-118779'],
+    summary: 'Forge: Regular expression denial of service in PEM decoding (pem.decode)',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
   },
   {
     packageName: 'node-forge',
@@ -3797,12 +5012,67 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'node-forge',
+    id: 'GHSA-8hrf-8g6f-7xwp',
+    aliases: ['CVE-2026-119188'],
+    summary:
+      'Forge: Denial of service in TLS record processing via a record interleaved with a fragmented handshake message',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-8vcw-c7rf-mfwq',
+    aliases: ['CVE-2026-159084'],
+    summary: 'Forge: X.509 name constraints are not applied to SmtpUTF8Mailbox names',
+    severity: 'low',
+    introduced: '1.4.3',
+    fixed: '1.5.0',
+  },
+  {
+    packageName: 'node-forge',
     id: 'GHSA-92xj-mqp7-vmcj',
     aliases: ['CVE-2020-7720'],
     summary: 'Prototype Pollution in node-forge',
     severity: 'high',
     introduced: '0',
     fixed: '0.10.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-9qhm-wq3j-j774',
+    aliases: ['CVE-2026-159117'],
+    summary: 'Forge: Host name check of forge.http ignores the names in subjectAltName',
+    severity: 'high',
+    introduced: '1.4.3',
+    fixed: '1.5.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-9wg5-mj3p-v49q',
+    aliases: ['CVE-2026-118774'],
+    summary: "Forge: Certificate signature verified with the issuer's RSA signature scheme",
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-c2f4-jhh5-6jxf',
+    aliases: ['CVE-2026-161312'],
+    summary: 'Forge: Prototype pollution in forge.form.serialize() via form field names',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-c8g7-6j84-27x3',
+    aliases: ['CVE-2026-161305'],
+    summary: 'Forge: ASN.1 OID arcs not validated as decimal numbers in asn1.oidToDer',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.5',
   },
   {
     packageName: 'node-forge',
@@ -3815,6 +5085,53 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'node-forge',
+    id: 'GHSA-ch2x-r546-f75q',
+    aliases: ['CVE-2026-161306'],
+    summary:
+      'Forge: Denial of service in RSA key generation with an even public exponent or an invalid key size',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-cr65-7wx4-q5vw',
+    aliases: ['CVE-2026-159118'],
+    summary: 'Forge: X.509 name constraints bypass via multi-valued RDNs in directory names',
+    severity: 'low',
+    introduced: '1.4.3',
+    fixed: '1.4.6',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-fmgx-xj44-xhxr',
+    aliases: ['CVE-2026-161304'],
+    summary: 'Forge: RSA public-key operations accept keys of any size',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-fx9c-v7fv-x2gr',
+    aliases: ['CVE-2026-161317'],
+    summary: 'Forge: X.509 name constraints bypass via directoryName string types',
+    severity: 'medium',
+    introduced: '1.4.3',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-g43v-85q5-vxpx',
+    aliases: ['CVE-2026-161290'],
+    summary:
+      ' Forge: Name constraints bypass via a trailing dot in host names in verifyCertificateChain()',
+    severity: 'high',
+    introduced: '1.4.3',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
     id: 'GHSA-gf8q-jrpm-jvxq',
     aliases: [],
     summary: 'URL parsing in node-forge could lead to undesired behavior.',
@@ -3824,12 +5141,117 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'node-forge',
+    id: 'GHSA-gf9w-p28v-g2cc',
+    aliases: ['CVE-2026-161285'],
+    summary:
+      'Forge: PKCS#12 and X.509 authentication bypass via ASN.1 BMPString values accepted as OCTET STRINGs',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.6',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-h46v-rmh6-fq4f',
+    aliases: ['CVE-2026-119189'],
+    summary:
+      'Forge: X.509 pathLenConstraint not enforced by verifyCertificateChain() for CA certificates without keyUsage',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-h6cr-wjv9-3cpp',
+    aliases: ['CVE-2026-118781'],
+    summary:
+      'Forge: Denial of Service via infinite loop in BigInteger.modInverse() with negative input (incomplete fix of CVE-2026-33891)',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-hqq3-7jhf-c5jx',
+    aliases: ['CVE-2026-119187'],
+    summary: 'Forge: Denial of service in TLS record processing via call stack exhaustion',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-hvfg-x766-5wj9',
+    aliases: ['CVE-2026-161291'],
+    summary: 'Forge: ASN.1 quadratic parsing time via BIT STRING decoding',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-j8rw-jp99-435v',
+    aliases: ['CVE-2026-125334'],
+    summary: 'Forge: TLS client crash on a handshake record received without a session',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.3',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-j9p8-jr9h-jf4f',
+    aliases: ['CVE-2026-159116'],
+    summary:
+      'Forge: Restrictions of an issuer in the CA store are not enforced by verifyCertificateChain()',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.5.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-jc66-7q78-782g',
+    aliases: ['CVE-2026-118782'],
+    summary: 'Forge: PKCS#12 MAC forgery and constant-key PBE via zero iteration count',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-m29p-c7xq-xwj3',
+    aliases: ['CVE-2026-161319'],
+    summary:
+      'Forge: X.509 name constraints of a trust anchor not applied when the chain ends in a self-issued certificate',
+    severity: 'high',
+    introduced: '1.4.3',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-mvv2-m5qf-cfcc',
+    aliases: ['CVE-2026-161315'],
+    summary: 'Forge: TLS client crash on a TLS 1.1 record shorter than the explicit IV',
+    severity: 'medium',
+    introduced: '0.9.1',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
     id: 'GHSA-ppp5-5v6c-4jwp',
-    aliases: ['CVE-2026-33894', 'CVE-2026-85393', 'GHSA-86w9-cpqp-85rv'],
+    aliases: ['CVE-2026-33894'],
     summary: 'Forge has signature forgery in RSA-PKCS due to ASN.1 extra field  ',
     severity: 'high',
     introduced: '0',
     fixed: '1.4.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-q5xr-2c22-5qfr',
+    aliases: ['CVE-2026-161164'],
+    summary:
+      ' Forge: Certificates can be changed without invalidating their signature through a misplaced "=" in base64 data',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.6',
   },
   {
     packageName: 'node-forge',
@@ -3839,6 +5261,71 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '0',
     fixed: '1.4.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-rhr8-3pm8-cq29',
+    aliases: ['CVE-2026-119191'],
+    summary: 'Forge: ASN.1 resource exhaustion via BIT STRING decoding in asn1.fromDer',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.1',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-v27q-xm59-5w47',
+    aliases: ['CVE-2026-159119'],
+    summary:
+      'Forge: Certificates can be issued for a different name if a name has characters above 0xFF',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.6',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-v534-89xw-5wvm',
+    aliases: ['CVE-2026-161288'],
+    summary: 'Forge: Name constraints bypass via wildcard dNSNames in verifyCertificateChain()',
+    severity: 'high',
+    introduced: '1.4.3',
+    fixed: '1.4.5',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-w4xr-hqv8-ch44',
+    aliases: ['CVE-2026-125332'],
+    summary: 'Forge: TLS client crash on an unsupported ServerHello compression method',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.3',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-w73w-hhm4-q25p',
+    aliases: ['CVE-2026-140099'],
+    summary:
+      'Forge: RSA multi-prime private keys are read as two-prime keys, and signatures leak a factor of the modulus',
+    severity: 'low',
+    introduced: '0',
+    fixed: '1.4.4',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-w9q8-q27m-pgqx',
+    aliases: ['CVE-2026-161283'],
+    summary: 'Forge: TLS client certificate requirement bypass via session resumption',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.6',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-wh4r-fjr5-fj52',
+    aliases: ['CVE-2026-161284'],
+    summary: 'Forge: TLS server certificate verification bypass via sessions of other hosts',
+    severity: 'high',
+    introduced: '0',
+    fixed: '1.4.6',
   },
   {
     packageName: 'node-forge',
@@ -3857,6 +5344,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '0',
     fixed: '1.3.0',
+  },
+  {
+    packageName: 'node-forge',
+    id: 'GHSA-x728-49rf-gm68',
+    aliases: ['CVE-2026-161316'],
+    summary: 'Forge: AES-GCM accepts an empty IV and reads unsupported IV types as empty',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.4.5',
   },
   {
     packageName: 'elliptic',
@@ -3933,6 +5429,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'pbkdf2',
+    id: 'GHSA-477h-4r7f-fvrx',
+    aliases: ['CVE-2026-102414'],
+    summary: 'pbkdf2 rehashes long passwords on every iteration, enabling denial of service',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '3.1.7',
+  },
+  {
+    packageName: 'pbkdf2',
     id: 'GHSA-h7cp-r72f-jxh6',
     aliases: ['CVE-2025-6545'],
     summary:
@@ -3990,6 +5495,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: '@modelcontextprotocol/sdk',
+    id: 'GHSA-22jm-h49p-29qw',
+    aliases: ['CVE-2026-111767'],
+    summary:
+      'MCP TypeScript SDK: Experimental tasks were not tied to the session that created them',
+    severity: 'high',
+    introduced: '1.24.0',
+    fixed: '1.32.0',
+  },
+  {
+    packageName: '@modelcontextprotocol/sdk',
     id: 'GHSA-345p-7cg4-v4c7',
     aliases: ['CVE-2026-25536'],
     summary:
@@ -4000,12 +5515,62 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: '@modelcontextprotocol/sdk',
+    id: 'GHSA-46jr-4wx8-v453',
+    aliases: ['CVE-2026-111768'],
+    summary:
+      'MCP TypeScript SDK: One HTTP request within the default size limit could exhaust server memory during validation',
+    severity: 'high',
+    introduced: '1.3.0',
+    fixed: '1.32.0',
+  },
+  {
+    packageName: '@modelcontextprotocol/sdk',
+    id: 'GHSA-6prh-2h8m-c8cw',
+    aliases: ['CVE-2026-111769'],
+    summary:
+      'MCP TypeScript client SDK: HTTP client transports and OAuth requests followed cross-origin redirects and re-sent custom headers and request bodies',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '1.32.0',
+  },
+  {
+    packageName: '@modelcontextprotocol/sdk',
+    id: 'GHSA-6qxp-vccf-f47h',
+    aliases: ['CVE-2026-104850'],
+    summary:
+      'MCP TypeScript SDK: OAuth client could send credentials to an authorization server chosen by the MCP server',
+    severity: 'high',
+    introduced: '1.12.0',
+    fixed: '1.31.0',
+  },
+  {
+    packageName: '@modelcontextprotocol/sdk',
     id: 'GHSA-8r9q-7v3j-jr4g',
     aliases: ['CVE-2026-0621'],
     summary: "Anthropic's MCP TypeScript SDK has a ReDoS vulnerability",
     severity: 'high',
     introduced: '1.3.0',
     fixed: '1.25.2',
+  },
+  {
+    packageName: '@modelcontextprotocol/sdk',
+    id: 'GHSA-f897-62hf-6gxq',
+    aliases: ['CVE-2026-160880'],
+    summary:
+      'MCP TypeScript SDK: HTTP server transports and handlers did not limit request body size or JSON-RPC batch length',
+    severity: 'high',
+    introduced: '1.10.0',
+    fixed: '1.30.1',
+  },
+  {
+    packageName: '@modelcontextprotocol/sdk',
+    id: 'GHSA-rvq5-wwqv-78pq',
+    aliases: ['CVE-2026-111771'],
+    summary:
+      'MCP TypeScript SDK: Server bearer authentication accepted tokens issued for another service',
+    severity: 'medium',
+    introduced: '1.6.0',
+    fixed: '1.32.0',
   },
   {
     packageName: '@modelcontextprotocol/sdk',
@@ -4046,6 +5611,26 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'vm2',
+    id: 'GHSA-2v2p-6j97-cjg9',
+    aliases: ['CVE-2026-100722'],
+    summary:
+      'vm2: Host Promise rejection from an exposed constructor can terminate the vm2 host process',
+    severity: 'high',
+    introduced: '0',
+    fixed: '3.12.2',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-3vgf-8m4q-q4qr',
+    aliases: ['CVE-2026-92953'],
+    summary:
+      'vm2: Default VM can mutate host TypedArray and ArrayBuffer intrinsics after the host-prototype pollution fix',
+    severity: 'critical',
+    introduced: '3.11.0',
+    fixed: '3.11.8',
+  },
+  {
+    packageName: 'vm2',
     id: 'GHSA-46pr-c5wc-xffx',
     aliases: ['CVE-2026-92939'],
     summary: 'vm2 crypto builtin loads attacker native code through setEngine',
@@ -4061,6 +5646,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'critical',
     introduced: '0',
     fixed: '3.11.0',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-489w-w794-jq94',
+    aliases: ['CVE-2026-100723'],
+    summary: 'vm2: NodeVM zlib Buffers expose pooled host memory across the VM boundary',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '3.12.2',
   },
   {
     packageName: 'vm2',
@@ -4082,12 +5676,30 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'vm2',
+    id: 'GHSA-5h3f-q97h-ccvc',
+    aliases: ['CVE-2026-100721'],
+    summary: 'vm2: NodeVM custom resolution bypasses external path boundaries',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.12.2',
+  },
+  {
+    packageName: 'vm2',
     id: 'GHSA-633r-hq9m-c4ff',
     aliases: ['CVE-2026-92949'],
     summary: 'vm2: vm.freeze()/vm.readonly() bypass via accessor descriptor',
     severity: 'medium',
     introduced: '3.9.6',
     fixed: '3.11.7',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-6454-5x88-m6jw',
+    aliases: ['CVE-2026-93606'],
+    summary: 'vm2 host Promise species handling allows sandbox escape',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.12.1',
   },
   {
     packageName: 'vm2',
@@ -4181,6 +5793,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'critical',
     introduced: '0',
     fixed: '3.11.7',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-88hf-g992-jg85',
+    aliases: ['CVE-2026-92955'],
+    summary: 'vm2: Sandbox Escape (NodeVM)',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.11.8',
   },
   {
     packageName: 'vm2',
@@ -4315,12 +5936,42 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'vm2',
+    id: 'GHSA-f8gf-w286-fmq2',
+    aliases: ['CVE-2026-92959'],
+    summary:
+      'vm2: `allowAsync: false` can be bypassed through Promise thenable assimilation in VM and NodeVM',
+    severity: 'high',
+    introduced: '0',
+    fixed: '3.11.8',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-fcqc-726x-5wfc',
+    aliases: ['CVE-2026-92947'],
+    summary:
+      "vm2: Sandboxed code can read and write host-realm memory via Node's shared Buffer pool",
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.11.7',
+  },
+  {
+    packageName: 'vm2',
     id: 'GHSA-ffh4-j6h5-pg66',
     aliases: ['CVE-2026-26956'],
     summary: 'VM2 Has a WASM Sandbox Escape',
     severity: 'critical',
     introduced: '0',
     fixed: '3.10.5',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-gjq8-xm47-88rc',
+    aliases: ['CVE-2026-92954'],
+    summary:
+      "vm2: Host-returned Promise rejection can bypass vm2's unhandled-rejection hardening and terminate the host process",
+    severity: 'critical',
+    introduced: '3.10.0',
+    fixed: '3.11.8',
   },
   {
     packageName: 'vm2',
@@ -4358,6 +6009,26 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '0',
     fixed: '3.11.0',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-j3hm-6rg5-mchv',
+    aliases: ['CVE-2026-92946'],
+    summary:
+      'vm2: NodeVM `require.external` without an explicit `require.root` grants unrestricted host filesystem access and full RCE',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.11.7',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-j89j-5m6r-cr2q',
+    aliases: ['CVE-2026-93603'],
+    summary:
+      'vm2: Sandbox escape to host RCE via nullish this-receiver on non-strict host function',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.12.1',
   },
   {
     packageName: 'vm2',
@@ -4447,6 +6118,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'vm2',
+    id: 'GHSA-pq68-rvw4-xp4r',
+    aliases: ['CVE-2026-93605'],
+    summary: 'vm2 contains a sandbox escape vulnerability',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.12.1',
+  },
+  {
+    packageName: 'vm2',
     id: 'GHSA-q3fm-4wcw-g57x',
     aliases: ['CVE-2026-92962'],
     summary: 'vm2 setup-sandbox.js violates Defense Invariant #11 in stack-trace formatter',
@@ -4481,6 +6161,26 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'critical',
     introduced: '0',
     fixed: '3.10.5',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-r273-hxvj-fxhp',
+    aliases: ['CVE-2026-92933'],
+    summary:
+      'vm2: util.getCallSites() bypasses GHSA-v27g-jcqj-v8rw host-frame redaction, leaks host call stack',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '3.11.8',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-r4fx-v8hh-22mv',
+    aliases: ['CVE-2026-92942'],
+    summary:
+      'vm2: timeout Option Bypass via FinalizationRegistry Cleanup Callback (Unbounded Host Event-Loop Block)',
+    severity: 'high',
+    introduced: '0',
+    fixed: '3.11.7',
   },
   {
     packageName: 'vm2',
@@ -4575,12 +6275,40 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'vm2',
+    id: 'GHSA-wjwh-qqvp-g4p4',
+    aliases: ['CVE-2026-92956'],
+    summary: 'vm2 sandbox escape via WebAssembly.compileStreaming Promise species bypass',
+    severity: 'critical',
+    introduced: '3.10.1',
+    fixed: '3.11.7',
+  },
+  {
+    packageName: 'vm2',
     id: 'GHSA-wp5r-2gw5-m7q7',
     aliases: ['CVE-2026-44003'],
     summary: "vm2's Transformer Fast-Path Bypass Exposes Internal State Variable",
     severity: 'medium',
     introduced: '0',
     fixed: '3.11.0',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-x6m4-chr9-cg97',
+    aliases: ['CVE-2026-92936'],
+    summary: 'vm2 leaks absolute host filesystem paths to sandbox code via error stack formatting',
+    severity: 'medium',
+    introduced: '3.11.0',
+    fixed: '3.11.7',
+  },
+  {
+    packageName: 'vm2',
+    id: 'GHSA-x965-fc75-jpqh',
+    aliases: ['CVE-2026-92934'],
+    summary:
+      'vm2 sandbox escape to host RCE via revisited host-wrapped AggregateError bypassing Error sanitization cycle short-circuit',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '3.11.8',
   },
   {
     packageName: 'vm2',
@@ -4603,7 +6331,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'sharp',
     id: 'GHSA-f88m-g3jw-g9cj',
-    aliases: [],
+    aliases: ['CVE-2026-114113'],
     summary:
       'sharp inherited vulnerabilities in libvips: CVE-2026-33327, CVE-2026-33328, CVE-2026-35590, CVE-2026-35591',
     severity: 'high',
@@ -4622,11 +6350,20 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'sharp',
     id: 'GHSA-rgj7-g3m4-5g8c',
-    aliases: [],
+    aliases: ['CVE-2026-114112'],
     summary: 'sharp: Vulnerabilities in libheif: GHSA-g89c-p67h-r497 and GHSA-2jg2-4ch7-h545',
     severity: 'high',
     introduced: '0',
     fixed: '0.35.4',
+  },
+  {
+    packageName: 'sharp',
+    id: 'GHSA-wq5f-xc86-pv6w',
+    aliases: ['CVE-2026-114111'],
+    summary: 'sharp : Vulnerability in librsvg dependency CVE-2026-96889',
+    severity: 'high',
+    introduced: '0',
+    fixed: '0.35.5',
   },
   {
     packageName: 'multer',
@@ -4712,6 +6449,16 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'multer',
+    id: 'GHSA-q7qp-rjg7-q26m',
+    aliases: ['CVE-2026-113872'],
+    summary:
+      'multer vulnerable to Denial of Service via a pending asynchronous fileFilter after request teardown',
+    severity: 'high',
+    introduced: '2.0.0',
+    fixed: '2.5.0',
+  },
+  {
+    packageName: 'multer',
     id: 'GHSA-qfvm-cv95-jqjf',
     aliases: ['CVE-2026-77037'],
     summary: 'multer vulnerable to Denial of Service via file descriptor leak on aborted uploads',
@@ -4757,6 +6504,36 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'mongoose',
+    id: 'GHSA-25v4-hrwm-qj9f',
+    aliases: ['BIT-mongoose-2026-142595', 'CVE-2026-142595'],
+    summary:
+      'Mongoose: `sanitizeFilter` bypass via MongoDB internal top-level query operators such as `$_internalSchemaXor`',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '6.13.13',
+  },
+  {
+    packageName: 'mongoose',
+    id: 'GHSA-5554-xpxf-j3jr',
+    aliases: ['BIT-mongoose-2026-142597', 'CVE-2026-142597'],
+    summary:
+      'Mongoose: sanitizeProjection does not strip projection expressions, allowing field values to be read under other keys',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '6.13.13',
+  },
+  {
+    packageName: 'mongoose',
+    id: 'GHSA-5cx5-32j5-vrmm',
+    aliases: ['CVE-2026-159080', 'CVE-2026-162116'],
+    summary:
+      'Mongoose: Own `__proto__` keys in query and aggregate options inject inherited options, bypassing application-side option filtering',
+    severity: 'medium',
+    introduced: '6.0.0-0',
+    fixed: '6.13.15',
+  },
+  {
+    packageName: 'mongoose',
     id: 'GHSA-664h-wqgq-64gw',
     aliases: ['BIT-mongoose-2026-73562', 'CVE-2026-73562'],
     summary:
@@ -4764,6 +6541,25 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'medium',
     introduced: '0',
     fixed: '6.13.10',
+  },
+  {
+    packageName: 'mongoose',
+    id: 'GHSA-6972-9mcm-vhwj',
+    aliases: ['BIT-mongoose-2026-125118', 'CVE-2026-125118'],
+    summary: 'Mongoose: Prototype pollution via Schema.prototype.virtual()',
+    severity: 'medium',
+    introduced: '0',
+    fixed: '6.13.12',
+  },
+  {
+    packageName: 'mongoose',
+    id: 'GHSA-8332-j7wj-wjw4',
+    aliases: ['BIT-mongoose-2026-125117', 'CVE-2026-125117'],
+    summary:
+      'Mongoose walks into inherited properties when hydrating, setting, and merging, allowing overwrites of built-in functions (denial of service) and shared schema state',
+    severity: 'high',
+    introduced: '0',
+    fixed: '6.13.12',
   },
   {
     packageName: 'mongoose',
@@ -4794,6 +6590,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'mongoose',
+    id: 'GHSA-gg4r-jv3p-qx3c',
+    aliases: ['BIT-mongoose-2026-125119', 'CVE-2026-125119'],
+    summary: 'Mongoose: Connection-level sanitizeFilter not applied',
+    severity: 'high',
+    introduced: '6.0.0',
+    fixed: '6.13.12',
+  },
+  {
+    packageName: 'mongoose',
     id: 'GHSA-h8hf-x3f4-xwgp',
     aliases: ['CVE-2022-24304'],
     summary: 'Mongoose Vulnerable to Prototype Pollution in Schema Object',
@@ -4812,12 +6617,31 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   },
   {
     packageName: 'mongoose',
+    id: 'GHSA-pcrw-h46h-c93h',
+    aliases: ['BIT-mongoose-2026-125120', 'CVE-2026-125120'],
+    summary: 'Mongoose: sanitizeFilter not applied on countDocuments',
+    severity: 'critical',
+    introduced: '0',
+    fixed: '6.13.11',
+  },
+  {
+    packageName: 'mongoose',
     id: 'GHSA-r5xw-q988-826m',
     aliases: [],
     summary: 'Remote Memory Exposure in mongoose',
     severity: 'medium',
     introduced: '3.5.5',
     fixed: '3.8.39',
+  },
+  {
+    packageName: 'mongoose',
+    id: 'GHSA-rxm2-55pg-68q6',
+    aliases: ['BIT-mongoose-2026-142608', 'CVE-2026-142608'],
+    summary:
+      'Mongoose: Plain objects with a forged _bsontype bypass ObjectId and String casting, leaking and replaying data from other command',
+    severity: 'low',
+    introduced: '6.3.5',
+    fixed: '6.13.13',
   },
   {
     packageName: 'mongoose',
@@ -4836,6 +6660,26 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'high',
     introduced: '0',
     fixed: '6.13.9',
+  },
+  {
+    packageName: 'mongoose',
+    id: 'GHSA-wr5m-5jph-8m96',
+    aliases: ['BIT-mongoose-2026-125116', 'CVE-2026-125116'],
+    summary:
+      "Mongoose: Discriminator key values matching inherited properties (e.g. __t: 'constructor') bypass schema casting and can poison collections",
+    severity: 'medium',
+    introduced: '0',
+    fixed: '6.13.12',
+  },
+  {
+    packageName: 'mongoose',
+    id: 'GHSA-xfcm-rmv3-crmq',
+    aliases: ['BIT-mongoose-2026-142596', 'CVE-2026-142596'],
+    summary:
+      'Mongoose: sanitizeProjection can be bypassed to include fields deselected with `select: false`',
+    severity: 'high',
+    introduced: '8.5.0',
+    fixed: '8.24.10',
   },
   {
     packageName: 'sequelize',
@@ -4939,7 +6783,7 @@ export const VULN_DB: readonly VulnDbEntry[] = [
   {
     packageName: 'sequelize',
     id: 'GHSA-m9jw-237r-gvfv',
-    aliases: ['CVE-2019-10752'],
+    aliases: ['CVE-2019-10752', 'SNYK-JS-SEQUELIZE-459751'],
     summary: 'SQL Injection in sequelize',
     severity: 'critical',
     introduced: '0',
@@ -5034,6 +6878,15 @@ export const VULN_DB: readonly VulnDbEntry[] = [
     severity: 'critical',
     introduced: '0',
     fixed: '3.9.7',
+  },
+  {
+    packageName: 'mysql2',
+    id: 'GHSA-f763-mv98-7rv9',
+    aliases: ['CVE-2026-139877'],
+    summary: "mysql2: SQL injection under the server's NO_BACKSLASH_ESCAPES SQL mode",
+    severity: 'high',
+    introduced: '0',
+    fixed: '3.25.0',
   },
   {
     packageName: 'mysql2',
